@@ -1,7 +1,7 @@
 ---
 id: experiment-with-scriptc-native-compilation
 title: Experiment with scriptc native compilation
-status: needs-triage
+status: ready-for-agent
 priority: P2
 owner: human
 owner_type: human
@@ -13,65 +13,45 @@ closed_at: null
 
 ## Context
 
+scriptc 0.0.17 is globally installed and is a very new experimental compiler
+for turning ordinary TypeScript into native executables. Docket currently ships
+as a Bun-targeted single-file script and uses Bun-specific APIs in its source.
+
 ## Objective
+
+Measure scriptc's current compatibility with Docket and leave a reproducible
+prototype or, where compilation is blocked, a precise compatibility report
+grounded in actual compiler diagnostics.
 
 ## Constraints
 
+- Keep Bun's existing `task` artifact and normal build workflow unchanged.
+- Do not add scriptc as a project dependency; use the globally installed CLI.
+- Keep generated native binaries and compiler translation units untracked.
+- Do not paper over unsupported behavior with unsafe semantic changes.
+
 ## Acceptance Criteria
+
+- [ ] Record the installed scriptc version and reproducible commands.
+- [ ] Run scriptc coverage against representative Docket entry points.
+- [ ] Attempt a native build and capture the first actionable compatibility
+      boundaries.
+- [ ] Add a minimal native experiment only if it exercises real Docket logic
+      without altering the supported Bun distribution.
+- [ ] Verify the normal Bun build, typecheck, and tests still pass.
 
 ## Implementation Checklist
 
-### Frontend Checklist
-
-- [ ] UI matches design reference (Figma or equivalent)
-- [ ] Component is isolated and reusable (no hidden coupling)
-- [ ] Storybook story created or updated
-  - [ ] Default state
-  - [ ] Edge states (loading, empty, error)
-- [ ] Props are minimal and well-defined
-- [ ] No business logic leaked into UI layer
-- [ ] Responsive behavior verified (mobile + desktop)
-- [ ] Accessibility basics covered (labels, roles, keyboard)
-
-### Backend Checklist
-
-- [ ] Clear input/output contract defined
-- [ ] Validation implemented at boundaries
-- [ ] No silent failures (explicit error handling)
-- [ ] Idempotency considered where applicable
-- [ ] No tight coupling to external services
-- [ ] Logging added for critical paths
-- [ ] Performance implications considered
-
-### Testing Checklist
-
-- [ ] Unit tests cover core logic
-- [ ] Edge cases explicitly tested
-- [ ] Happy path verified
-- [ ] Regression risk areas covered
-- [ ] Tests are deterministic (no flaky timing deps)
-
-### Integration Checklist
-
-- [ ] External dependency identified (API, service, SDK)
-- [ ] Failure modes mapped (timeouts, bad responses)
-- [ ] Retry / fallback strategy defined (if needed)
-- [ ] Data contracts validated (no implicit assumptions)
-- [ ] Version compatibility considered
-
-### Delivery Checklist
-
-- [ ] Branch created: `feat/<slug>` or `fix/<slug>`
-- [ ] Small, reviewable commits
-- [ ] No unrelated changes included
-- [ ] PR includes context and testing notes
-- [ ] CI passing
+- [ ] Baseline the current Bun CLI.
+- [ ] Probe scriptc static and dynamic coverage.
+- [ ] Build and smoke-test the smallest useful native surface.
+- [ ] Document results, limitations, artifact sizes, and next steps.
+- [ ] Run repository verification.
 
 ## References
 
-- Figma:
-- API Docs:
-- Related Issue:
+- Upstream: https://github.com/vercel-labs/scriptc
+- Documentation: https://scriptc.dev/
 
 ## Notes
 
@@ -87,5 +67,8 @@ closed_at: null
 
 - 2026-07-28T13:00:04.100Z — task created by human
 <!-- docket:event id=create-2026-07-28T13:00:04.100Z -->
+
+- 2026-07-28T13:00:31.638Z — task triaged needs-triage -> ready-for-agent
+<!-- docket:event id=triage-2026-07-28T13:00:31.638Z -->
 
 <!-- docket:task-log:end -->
