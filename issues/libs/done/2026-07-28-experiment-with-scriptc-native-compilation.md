@@ -1,14 +1,14 @@
 ---
 id: experiment-with-scriptc-native-compilation
 title: Experiment with scriptc native compilation
-status: in-progress
+status: done
 priority: P2
 owner: codex
 owner_type: agent
 agent_id: codex
 tags: [libs]
 created_at: 2026-07-28
-closed_at: null
+closed_at: 2026-07-28
 ---
 
 ## Context
@@ -72,6 +72,9 @@ grounded in actual compiler diagnostics.
 
 ### Commits
 
+- `6340029d01ba` experiment-with-scriptc-native-compilation: add native compatibility probe
+<!-- docket:commit hash=6340029d01ba53cd1ce5c271ad9b725203717076 -->
+
 ### Implementation Notes
 
 ### History
@@ -84,5 +87,8 @@ grounded in actual compiler diagnostics.
 
 - 2026-07-28T13:00:31.687Z — codex claimed task
 <!-- docket:event id=claim-2026-07-28T13:00:31.687Z -->
+
+- 2026-07-28 — task closed by codex
+<!-- docket:event id=close-2026-07-28 -->
 
 <!-- docket:task-log:end -->
