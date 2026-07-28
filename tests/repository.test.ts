@@ -1,7 +1,17 @@
 import { describe, expect, test } from "bun:test";
-import { parseAssignmentsYaml, serializeAssignments } from "../src/repository";
+import {
+	gitPath,
+	parseAssignmentsYaml,
+	serializeAssignments,
+} from "../src/repository";
 
 describe("assignment storage", () => {
+	test("rejects paths outside the task root", () => {
+		expect(() => gitPath("../outside.md")).toThrow(
+			"Refusing to stage path outside task root",
+		);
+	});
+
 	test("round trips assignment records", () => {
 		const yaml = `- task_id: agent-loop
   status: active

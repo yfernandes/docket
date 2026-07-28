@@ -327,7 +327,8 @@ function parseFrontmatter(content) {
 `);
   if (lines[0] !== "---")
     return { data: {}, body: content };
-  const endIdx = lines.indexOf("---", 1);
+  const relativeEndIdx = lines.slice(1).indexOf("---");
+  const endIdx = relativeEndIdx === -1 ? -1 : relativeEndIdx + 1;
   if (endIdx === -1)
     return { data: {}, body: content };
   const data = {};
@@ -662,7 +663,7 @@ function relPath(absPath) {
 function gitPath(filePath) {
   const rel = isAbsolute(filePath) ? relative(ROOT, filePath) : filePath;
   if (rel === "" || rel.startsWith("..")) {
-    die(`Refusing to stage path outside task root: ${filePath}`);
+    operationalError(`Refusing to stage path outside task root: ${filePath}`);
   }
   return rel;
 }
@@ -1013,7 +1014,7 @@ ${withLog.slice(end)}`;
 }
 
 // src/commands.ts
-function die2(msg) {
+function die(msg) {
   if (msg.startsWith("Usage:"))
     usageError(msg);
   if (msg.includes("already claimed"))
@@ -1065,7 +1066,7 @@ async function cmdConfig(args) {
     return { valid: true, path: configPath() };
   }
   if (subcommand !== undefined)
-    die2("Usage: task config [path|validate]");
+    die("Usage: task config [path|validate]");
   const config = effectiveConfig();
   console.log(JSON.stringify(config, null, 2));
   return { config };
@@ -1079,7 +1080,7 @@ function parseTemplateArg(args) {
       continue;
     }
     if (i + 1 >= args.length || args[i + 1].startsWith("--")) {
-      die2("Usage: --template <name>");
+      die("Usage: --template <name>");
     }
     templateName = args[i + 1];
     i++;
@@ -1089,7 +1090,7 @@ function parseTemplateArg(args) {
 function resolveIssueTemplate(templateName) {
   const templatePath = join4(ROOT, "issues", "templates", `${templateName}.md`);
   if (!existsSync4(templatePath)) {
-    die2(`Template not found: ${relPath(templatePath)}`);
+    die(`Template not found: ${relPath(templatePath)}`);
   }
   return readFileSync4(templatePath, "utf-8");
 }
@@ -1255,7 +1256,7 @@ async function cmdNew(args) {
   const scope = positional[0];
   const titleParts = positional.slice(1);
   if (!scope || titleParts.length === 0)
-    die2("Usage: task new <scope> <title> [--template <name>]");
+    die("Usage: task new <scope> <title> [--template <name>]");
   const title = titleParts.join(" ");
   const slug = slugFromTitle(title);
   const scopeDir = join4(ROOT, "issues", scope);
@@ -1263,7 +1264,7 @@ async function cmdNew(args) {
     mkdirSync2(scopeDir, { recursive: true });
   const filePath = join4(scopeDir, `${slug}.md`);
   if (existsSync4(filePath))
-    die2(`Already exists: ${relPath(filePath)}`);
+    die(`Already exists: ${relPath(filePath)}`);
   const templateContent = resolveIssueTemplate(templateName);
   const { body: templateBody } = parseFrontmatter(templateContent);
   const fm = {
@@ -1294,7 +1295,7 @@ ${body}`);
 async function cmdClaim(args) {
   const taskId = args[0];
   if (!taskId)
-    die2("Usage: task claim <task-id> [--owner <name>] [--agent <id>] [--role <role> --slot <slot> [--run <run-id>]] [--worktree <path>] [--branch <branch>] [--lease <minutes>]");
+    die("Usage: task claim <task-id> [--owner <name>] [--agent <id>] [--role <role> --slot <slot> [--run <run-id>]] [--worktree <path>] [--branch <branch>] [--lease <minutes>]");
   const flags = parseFlags(args.slice(1));
   const agentId = flags.agent ?? null;
   const owner = flags.owner ?? (agentId ? agentId : "human");
@@ -1304,9 +1305,9 @@ async function cmdClaim(args) {
   const ownerType = agentId ? "agent" : "human";
   const participant = Boolean(flags.role || flags.slot || flags.run);
   if (ownerType === "agent" && !leaseMinutes)
-    die2("Agent claims require --lease <minutes>");
+    die("Agent claims require --lease <minutes>");
   if (participant && (!agentId || !flags.role || !flags.slot))
-    die2("Participant claims require --agent <id>, --role <role>, --slot <slot>, and --lease <minutes>");
+    die("Participant claims require --agent <id>, --role <role>, --slot <slot>, and --lease <minutes>");
   for (const [field, value] of [
     ["role", flags.role],
     ["slot", flags.slot],
@@ -1378,16 +1379,16 @@ async function claimTask(taskId, options, assignments = readAssignments(), expir
   let roleCapacity = null;
   if (options.assignmentType === "participant") {
     if (!issuePath)
-      die2(`Issue not found for '${taskId}'`);
+      die(`Issue not found for '${taskId}'`);
     const fixture = fixtureForTask(readIssue(issuePath).data);
     if (!fixture)
-      die2(`Task '${taskId}' does not select a crew fixture; participant claims require fixture: <id>.`);
+      die(`Task '${taskId}' does not select a crew fixture; participant claims require fixture: <id>.`);
     const role = roleForFixture(fixture, options.role ?? "");
     if (!role)
-      die2(`Fixture '${fixture.id}' does not define role '${options.role}'.`);
+      die(`Fixture '${fixture.id}' does not define role '${options.role}'.`);
     const expectedSlots = slotsForFixture(fixture).filter((slot) => slot.role === role.role).map((slot) => slot.slot);
     if (!expectedSlots.includes(options.slot ?? ""))
-      die2(`Fixture '${fixture.id}' role '${role.role}' accepts slots: ${expectedSlots.join(", ")}.`);
+      die(`Fixture '${fixture.id}' role '${role.role}' accepts slots: ${expectedSlots.join(", ")}.`);
     fixtureId = fixture.id;
     roleCapacity = role.slots;
   }
@@ -1399,11 +1400,11 @@ async function claimTask(taskId, options, assignments = readAssignments(), expir
     return !isParticipant(assignment);
   });
   if (conflict)
-    die2(`Task '${taskId}' already claimed by '${conflict.owner}'`);
+    die(`Task '${taskId}' already claimed by '${conflict.owner}'`);
   if (options.assignmentType === "participant") {
     const activeRoleClaims = assignments.filter((assignment) => assignment.task_id === taskId && assignment.status === "active" && isParticipant(assignment) && assignment.role === options.role);
     if (activeRoleClaims.length >= roleCapacity)
-      die2(`Fixture '${fixtureId}' role '${options.role}' is at capacity (${roleCapacity} active slot${roleCapacity === 1 ? "" : "s"}).`);
+      die(`Fixture '${fixtureId}' role '${options.role}' is at capacity (${roleCapacity} active slot${roleCapacity === 1 ? "" : "s"}).`);
   }
   const expiredTaskIds = new Set(expired.map(({ assignment }) => assignment.task_id));
   if (issuePath) {
@@ -1416,7 +1417,7 @@ async function claimTask(taskId, options, assignments = readAssignments(), expir
     const hasActiveParticipant = assignments.some((assignment) => assignment.task_id === taskId && assignment.status === "active" && isParticipant(assignment));
     const hasActivePrimary = activePrimaryIndex(assignments, taskId) !== -1;
     if (!claimableStatuses.has(data.status) && !expiredTaskIds.has(taskId) && !hasActiveParticipant && !hasActivePrimary) {
-      die2(`Task '${taskId}' has status '${data.status}' and cannot be claimed. Claimable statuses: open, ready-for-agent, ready-for-human`);
+      die(`Task '${taskId}' has status '${data.status}' and cannot be claimed. Claimable statuses: open, ready-for-agent, ready-for-human`);
     }
   }
   const leaseUntil = options.leaseMinutes ? new Date(Date.now() + options.leaseMinutes * 60000).toISOString() : null;
@@ -1490,12 +1491,12 @@ function requireClaim(assignment, taskId, claimId) {
   if (!claimId)
     return;
   if (!assignment || assignment.claim_id !== claimId)
-    die2(`Claim '${claimId}' is not the active claim for '${taskId}'`);
+    die(`Claim '${claimId}' is not the active claim for '${taskId}'`);
 }
 function leaseFromNow(value) {
   const minutes = value ? Number(value) : NaN;
   if (!Number.isInteger(minutes) || minutes <= 0)
-    die2("Usage: task renew <task-id> --claim <claim-id> --lease <minutes>");
+    die("Usage: task renew <task-id> --claim <claim-id> --lease <minutes>");
   return {
     minutes,
     until: new Date(Date.now() + minutes * 60000).toISOString()
@@ -1505,14 +1506,14 @@ async function cmdRenew(args) {
   const taskId = args[0];
   const flags = parseFlags(args.slice(1));
   if (!taskId || !flags.claim)
-    die2("Usage: task renew <task-id> --claim <claim-id> --lease <minutes>");
+    die("Usage: task renew <task-id> --claim <claim-id> --lease <minutes>");
   const lease = leaseFromNow(flags.lease);
   const assignments = readAssignments();
   const idx = activeClaimIndex(assignments, taskId, flags.claim);
   const assignment = idx === -1 ? undefined : assignments[idx];
   requireClaim(assignment, taskId, flags.claim);
   if (assignment?.owner_type !== "agent")
-    die2(`Claim '${flags.claim}' is not the active claim for '${taskId}'`);
+    die(`Claim '${flags.claim}' is not the active claim for '${taskId}'`);
   await commitWithRollback(`renew(${taskId})`, [ASSIGNMENTS_PATH], async () => {
     assignments[idx].lease_until = lease.until;
     writeAssignments(assignments);
@@ -1529,7 +1530,7 @@ async function cmdTriage(args) {
   const taskId = args[0];
   const newStatus = args[1];
   if (!taskId || !newStatus)
-    die2("Usage: task triage <task-id> <new-status>");
+    die("Usage: task triage <task-id> <new-status>");
   const triageStatuses = new Set([
     "needs-triage",
     "needs-info",
@@ -1538,11 +1539,11 @@ async function cmdTriage(args) {
     "wontfix"
   ]);
   if (!triageStatuses.has(newStatus)) {
-    die2("Triage status must be one of: needs-triage, needs-info, ready-for-agent, ready-for-human, wontfix");
+    die("Triage status must be one of: needs-triage, needs-info, ready-for-agent, ready-for-human, wontfix");
   }
   const issuePath = findIssueFile(taskId);
   if (!issuePath)
-    die2(`Issue not found for '${taskId}'`);
+    die(`Issue not found for '${taskId}'`);
   const { data, body } = readIssue(issuePath);
   const previousStatus = data.status;
   data.status = newStatus;
@@ -1564,14 +1565,14 @@ async function cmdTriage(args) {
 async function cmdRelease(args) {
   const taskId = args[0];
   if (!taskId)
-    die2("Usage: task release <task-id> [--reason <note>] [--claim <claim-id>]");
+    die("Usage: task release <task-id> [--reason <note>] [--claim <claim-id>]");
   const flags = parseFlags(args.slice(1));
   const assignments = readAssignments();
   const idx = flags.claim ? activeClaimIndex(assignments, taskId, flags.claim) : activePrimaryIndex(assignments, taskId);
   if (idx === -1 && flags.claim)
     requireClaim(undefined, taskId, flags.claim);
   if (idx === -1)
-    die2(`No active assignment for '${taskId}'`);
+    die(`No active assignment for '${taskId}'`);
   requireClaim(assignments[idx], taskId, flags.claim);
   const issuePath = findIssueFile(taskId);
   const changedFiles = [ASSIGNMENTS_PATH];
@@ -1620,7 +1621,7 @@ function parseNoteArgs(args) {
       continue;
     }
     if (!valueFlags.has(key) || !args[index + 1]?.length) {
-      die2("Usage: task note <task-id> [text] [--kind <kind>] [--author <name>] [--claim <claim-id>] [--run <run-id>] [--stdin]");
+      die("Usage: task note <task-id> [text] [--kind <kind>] [--author <name>] [--claim <claim-id>] [--run <run-id>] [--stdin]");
     }
     parsed[key] = args[++index];
   }
@@ -1632,12 +1633,12 @@ function parseNoteArgs(args) {
 async function cmdNote(args) {
   const parsed = parseNoteArgs(args);
   if (!parsed.taskId)
-    die2("Usage: task note <task-id> [text] [--kind <kind>] [--author <name>] [--claim <claim-id>] [--run <run-id>] [--stdin]");
+    die("Usage: task note <task-id> [text] [--kind <kind>] [--author <name>] [--claim <claim-id>] [--run <run-id>] [--stdin]");
   if (parsed.stdin && parsed.text)
-    die2("Usage: task note accepts either positional text or --stdin, not both");
+    die("Usage: task note accepts either positional text or --stdin, not both");
   const issuePath = findIssueFile(parsed.taskId);
   if (!issuePath)
-    die2(`Issue not found for '${parsed.taskId}'`);
+    die(`Issue not found for '${parsed.taskId}'`);
   const text = (parsed.stdin ? await Bun.stdin.text() : parsed.text)?.trim();
   if (!text)
     usageError("Note text is required.", "MISSING_INPUT", {
@@ -1694,20 +1695,20 @@ function parseFinishArgs(args) {
       continue;
     }
     if (!valueFlags.has(key) || !args[index + 1]?.length)
-      die2("Usage: task finish <task-id> --claim <claim-id> [--outcome <outcome>] [--note <text> | --stdin]");
+      die("Usage: task finish <task-id> --claim <claim-id> [--outcome <outcome>] [--note <text> | --stdin]");
     parsed[key] = args[++index];
   }
   parsed.taskId = positional.shift();
   if (positional.length > 0)
-    die2("Usage: task finish <task-id> --claim <claim-id> [--outcome <outcome>] [--note <text> | --stdin]");
+    die("Usage: task finish <task-id> --claim <claim-id> [--outcome <outcome>] [--note <text> | --stdin]");
   return parsed;
 }
 async function cmdFinish(args) {
   const parsed = parseFinishArgs(args);
   if (!parsed.taskId || !parsed.claim)
-    die2("Usage: task finish <task-id> --claim <claim-id> [--outcome <outcome>] [--note <text> | --stdin]");
+    die("Usage: task finish <task-id> --claim <claim-id> [--outcome <outcome>] [--note <text> | --stdin]");
   if (parsed.stdin && parsed.note)
-    die2("Usage: task finish accepts either --note <text> or --stdin, not both");
+    die("Usage: task finish accepts either --note <text> or --stdin, not both");
   if (parsed.outcome.match(/[\r\n]/))
     usageError("Finish outcome must not contain a line break.");
   const noteText = (parsed.stdin ? await Bun.stdin.text() : parsed.note)?.trim();
@@ -1715,13 +1716,13 @@ async function cmdFinish(args) {
     usageError("Note text must not contain Docket Task Log markers");
   const issuePath = findIssueFile(parsed.taskId);
   if (!issuePath)
-    die2(`Issue not found for '${parsed.taskId}'`);
+    die(`Issue not found for '${parsed.taskId}'`);
   const assignments = readAssignments();
   const idx = activeClaimIndex(assignments, parsed.taskId, parsed.claim);
   const assignment = idx === -1 ? undefined : assignments[idx];
   requireClaim(assignment, parsed.taskId, parsed.claim);
   if (!assignment || !isParticipant(assignment))
-    die2(`Claim '${parsed.claim}' is not an active participant claim for '${parsed.taskId}'`);
+    die(`Claim '${parsed.claim}' is not an active participant claim for '${parsed.taskId}'`);
   const completedAt = new Date().toISOString();
   const note = noteText ? {
     id: `note-${crypto.randomUUID()}`,
@@ -1879,14 +1880,14 @@ async function recordCommits(taskId, issuePath, commits) {
 async function cmdCommits(args) {
   const [subcommand, taskId, ...values] = args;
   if (!subcommand || !taskId)
-    die2("Usage: task commits <list|add|detect> <task-id> [hash ...]");
+    die("Usage: task commits <list|add|detect> <task-id> [hash ...]");
   const issuePath = findIssueFile(taskId);
   if (!issuePath)
-    die2(`Issue not found for '${taskId}'`);
+    die(`Issue not found for '${taskId}'`);
   const { body } = readIssue(issuePath);
   if (subcommand === "list") {
     if (values.length > 0)
-      die2("Usage: task commits list <task-id>");
+      die("Usage: task commits list <task-id>");
     const commits2 = parseTaskLog(body).log?.commits ?? [];
     console.log(`Implementation commits for '${taskId}':`);
     for (const commit of commits2)
@@ -1904,14 +1905,14 @@ async function cmdCommits(args) {
     for (let index = 0;index < values.length; index++) {
       if (values[index] === "--claim") {
         if (!values[index + 1])
-          die2("Usage: task commits add <task-id> <hash>... [--claim <claim-id>]");
+          die("Usage: task commits add <task-id> <hash>... [--claim <claim-id>]");
         index++;
         continue;
       }
       hashes.push(values[index]);
     }
     if (hashes.length === 0)
-      die2("Usage: task commits add <task-id> <hash>...");
+      die("Usage: task commits add <task-id> <hash>...");
     const commits2 = [];
     for (const hash of hashes)
       commits2.push(await resolveImplementationCommit(candidate.worktree, hash));
@@ -1920,7 +1921,7 @@ async function cmdCommits(args) {
     return { task_id: taskId, commits: commits2, recorded: recorded2 };
   }
   if (subcommand !== "detect" || values.length > 0 && !(values.length === 2 && values[0] === "--claim" && values[1]))
-    die2("Usage: task commits detect <task-id> [--claim <claim-id>]");
+    die("Usage: task commits detect <task-id> [--claim <claim-id>]");
   if (!assignment?.base_commit) {
     console.warn("No base commit was captured for this claim. Automatic detection is skipped; use commits add <task-id> <hash> instead.");
     return { task_id: taskId, commits: [], recorded: [], detected: false };
@@ -2001,10 +2002,10 @@ async function cmdClose(args) {
   const flags = parseFlags(args.slice(1));
   const wontfix = "wontfix" in flags;
   if (!taskId)
-    die2("Usage: task close <task-id> [--wontfix] [--commit <hash>] [--force --reason <text>]");
+    die("Usage: task close <task-id> [--wontfix] [--commit <hash>] [--force --reason <text>]");
   const issuePath = findIssueFile(taskId);
   if (!issuePath)
-    die2(`Issue not found for '${taskId}'`);
+    die(`Issue not found for '${taskId}'`);
   const scope = scopeFromPath(issuePath);
   const { data, body } = readIssue(issuePath);
   data.status = wontfix ? "wontfix" : "done";
@@ -2021,9 +2022,9 @@ async function cmdClose(args) {
   const force = "force" in flags;
   const reason = flags.reason?.trim();
   if ((force || wontfix && (policyApplies(config.completion.acceptanceCriteria, assignment) || policyApplies(config.completion.relatedCommits, assignment) || policyApplies(config.completion.cleanWorktree, assignment) || policyApplies(config.completion.requireActiveAssignment, assignment))) && !reason)
-    die2("Completion override requires --reason <text>.");
+    die("Completion override requires --reason <text>.");
   if (force && !config.completion.allowOverride)
-    die2("Completion overrides are disabled by docket.json (completion.allowOverride is false).");
+    die("Completion overrides are disabled by docket.json (completion.allowOverride is false).");
   if (!force && !wontfix) {
     const failures = [];
     if (policyApplies(config.completion.requireActiveAssignment, assignment) && !assignment)
@@ -2052,7 +2053,7 @@ async function cmdClose(args) {
       }
     }
     if (failures.length > 0)
-      die2(`Cannot close '${taskId}':
+      die(`Cannot close '${taskId}':
 - ${failures.join(`
 - `)}`);
     flags.__evidence = JSON.stringify(evidence);
@@ -2295,10 +2296,10 @@ async function cmdTake(args) {
   const agentId = flags.agent;
   const leaseMinutes = flags.lease ? Number(flags.lease) : NaN;
   if (!agentId || !Number.isInteger(leaseMinutes) || leaseMinutes <= 0) {
-    die2("Usage: task take --agent <agent-id> --lease <minutes> [--status <status>] [--scope <scope>] [--owner <owner>] [--tag <tag>] [--worktree <path>] [--branch <branch>]");
+    die("Usage: task take --agent <agent-id> --lease <minutes> [--status <status>] [--scope <scope>] [--owner <owner>] [--tag <tag>] [--worktree <path>] [--branch <branch>]");
   }
   if (flags.run && !flags.role)
-    die2("Usage: task take --role <role> is required when --run is provided");
+    die("Usage: task take --role <role> is required when --run is provided");
   if (flags.role?.match(/[\s=>]/) || flags.run?.match(/[\s=>]/))
     usageError("Take role and run must not contain whitespace, '=' or '>'.");
   return withTakeLock(agentId, async () => {
@@ -2363,7 +2364,10 @@ function stateForSlot(assignments) {
   const settled = assignments.filter((assignment) => assignment.status === "completed" || assignment.status === "expired").toSorted((left, right) => (right.completed_at ?? right.claimed_at).localeCompare(left.completed_at ?? left.claimed_at))[0];
   if (!settled)
     return { state: "free", assignment: null };
-  return { state: settled.status, assignment: settled };
+  return {
+    state: settled.status === "completed" ? "completed" : "expired",
+    assignment: settled
+  };
 }
 function slotReports(data, assignments, runId) {
   const fixture = fixtureForTask(data);
@@ -2394,12 +2398,12 @@ async function cmdSlots(args) {
   const taskId = args[0];
   const flags = parseFlags(args.slice(1));
   if (!taskId || Object.keys(flags).some((flag) => flag !== "run"))
-    die2("Usage: task slots <task-id> [--run <run-id>]");
+    die("Usage: task slots <task-id> [--run <run-id>]");
   if (flags.run?.match(/[\s=>]/))
     usageError("Slot run must not contain whitespace, '=' or '>'.");
   const issuePath = findIssueFile(taskId);
   if (!issuePath)
-    die2(`Issue not found for '${taskId}'`);
+    die(`Issue not found for '${taskId}'`);
   const { data } = readIssue(issuePath);
   const result = {
     task_id: taskId,
@@ -2413,7 +2417,7 @@ async function cmdSlots(args) {
 async function cmdShow(args) {
   const taskId = args[0];
   if (!taskId || args.length !== 1)
-    die2("Usage: task show <task-id>");
+    die("Usage: task show <task-id>");
   const matches = findIssueFiles(taskId);
   if (matches.length === 0)
     domainError(`Issue not found for '${taskId}'`, "TASK_NOT_FOUND", {
@@ -2528,7 +2532,7 @@ async function callAI(backend, systemPrompt, userMessage, apiKey) {
   let raw;
   if (backend === "api") {
     if (!apiKey)
-      die2("Backend 'api' requires ANTHROPIC_API_KEY to be set");
+      die("Backend 'api' requires ANTHROPIC_API_KEY to be set");
     const response = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: {
@@ -2552,7 +2556,7 @@ async function callAI(backend, systemPrompt, userMessage, apiKey) {
   } else {
     const cfg = CLI_BACKENDS[backend];
     if (!cfg)
-      die2(`Unknown backend: '${backend}'. Valid options: ${Object.keys(CLI_BACKENDS).join(", ")}, api`);
+      die(`Unknown backend: '${backend}'. Valid options: ${Object.keys(CLI_BACKENDS).join(", ")}, api`);
     const fullPrompt = `${systemPrompt}
 
 ---
@@ -2565,7 +2569,7 @@ Input: ${userMessage}`;
   try {
     return JSON.parse(extractJSON(raw));
   } catch {
-    die2(`Failed to parse AI response as JSON:
+    die(`Failed to parse AI response as JSON:
 ${raw}`);
   }
 }
@@ -2580,7 +2584,7 @@ async function cmdIngest(args) {
     console.log(`Using backend: ${backend}`);
   }
   if (backend === "api" && !apiKey) {
-    die2("ANTHROPIC_API_KEY is not set (required for --backend api)");
+    die("ANTHROPIC_API_KEY is not set (required for --backend api)");
   }
   const flow = readFlow();
   const scratchpad = extractSection(flow, "## Issue Scratchpad");

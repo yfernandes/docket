@@ -137,7 +137,7 @@ export async function runCommand(
 	}) as typeof process.stderr.write;
 
 	let document: Record<string, unknown>;
-	let exitCode = EXIT_CODES.success;
+	let exitCode: number = EXIT_CODES.success;
 	try {
 		const data = await action();
 		document = {

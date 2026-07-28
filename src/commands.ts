@@ -2069,7 +2069,10 @@ function stateForSlot(assignments: Assignment[]): {
 			),
 		)[0];
 	if (!settled) return { state: "free", assignment: null };
-	return { state: settled.status, assignment: settled };
+	return {
+		state: settled.status === "completed" ? "completed" : "expired",
+		assignment: settled,
+	};
 }
 
 function slotReports(

@@ -6,7 +6,8 @@ export function parseFrontmatter(content: string): {
 } {
 	const lines = content.split("\n");
 	if (lines[0] !== "---") return { data: {}, body: content };
-	const endIdx = lines.indexOf("---", 1);
+	const relativeEndIdx = lines.slice(1).indexOf("---");
+	const endIdx = relativeEndIdx === -1 ? -1 : relativeEndIdx + 1;
 	if (endIdx === -1) return { data: {}, body: content };
 
 	const data: Record<string, unknown> = {};

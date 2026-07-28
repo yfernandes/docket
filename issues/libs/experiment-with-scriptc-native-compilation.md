@@ -32,21 +32,21 @@ grounded in actual compiler diagnostics.
 
 ## Acceptance Criteria
 
-- [ ] Record the installed scriptc version and reproducible commands.
-- [ ] Run scriptc coverage against representative Docket entry points.
-- [ ] Attempt a native build and capture the first actionable compatibility
+- [x] Record the installed scriptc version and reproducible commands.
+- [x] Run scriptc coverage against representative Docket entry points.
+- [x] Attempt a native build and capture the first actionable compatibility
       boundaries.
-- [ ] Add a minimal native experiment only if it exercises real Docket logic
+- [x] Add a minimal native experiment only if it exercises real Docket logic
       without altering the supported Bun distribution.
-- [ ] Verify the normal Bun build, typecheck, and tests still pass.
+- [x] Verify the normal Bun build, typecheck, and tests still pass.
 
 ## Implementation Checklist
 
-- [ ] Baseline the current Bun CLI.
-- [ ] Probe scriptc static and dynamic coverage.
-- [ ] Build and smoke-test the smallest useful native surface.
-- [ ] Document results, limitations, artifact sizes, and next steps.
-- [ ] Run repository verification.
+- [x] Baseline the current Bun CLI.
+- [x] Probe scriptc static and dynamic coverage.
+- [x] Build and smoke-test the smallest useful native surface.
+- [x] Document results, limitations, artifact sizes, and next steps.
+- [x] Run repository verification.
 
 ## References
 
@@ -54,6 +54,17 @@ grounded in actual compiler diagnostics.
 - Documentation: https://scriptc.dev/
 
 ## Notes
+
+- `experiments/scriptc/README.md` contains the reproducible commands and
+  findings.
+- The real frontmatter module reached 100% static coverage and produced a
+  594,224-byte Linux x86-64 executable with matching Bun/native stdout.
+- Whole-CLI coverage reached 1,473 of 1,632 statements statically (90%).
+- `bun run build`, `bun run typecheck`, 104 tests, `bun run check`,
+  `./task config validate`, `./task doctor`, and `git diff --check` passed.
+- `./task lint` remains blocked by the pre-existing unstructured
+  `issues/automation/done/docket-automation-decisions-2026-07-28.md`, which
+  lacks issue frontmatter. This experiment did not widen scope to rewrite it.
 
 ## Task Log
 

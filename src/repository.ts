@@ -361,7 +361,7 @@ export function relPath(absPath: string): string {
 export function gitPath(filePath: string): string {
 	const rel = isAbsolute(filePath) ? relative(ROOT, filePath) : filePath;
 	if (rel === "" || rel.startsWith("..")) {
-		die(`Refusing to stage path outside task root: ${filePath}`);
+		operationalError(`Refusing to stage path outside task root: ${filePath}`);
 	}
 	return rel;
 }
