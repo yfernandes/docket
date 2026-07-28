@@ -1,11 +1,11 @@
 ---
 id: experiment-with-scriptc-native-compilation
 title: Experiment with scriptc native compilation
-status: ready-for-agent
+status: in-progress
 priority: P2
-owner: human
-owner_type: human
-agent_id: null
+owner: codex
+owner_type: agent
+agent_id: codex
 tags: [libs]
 created_at: 2026-07-28
 closed_at: null
@@ -70,5 +70,8 @@ grounded in actual compiler diagnostics.
 
 - 2026-07-28T13:00:31.638Z — task triaged needs-triage -> ready-for-agent
 <!-- docket:event id=triage-2026-07-28T13:00:31.638Z -->
+
+- 2026-07-28T13:00:31.687Z — codex claimed task
+<!-- docket:event id=claim-2026-07-28T13:00:31.687Z -->
 
 <!-- docket:task-log:end -->

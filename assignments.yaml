@@ -478,3 +478,15 @@
   claimed_at: 2026-07-28T12:53:16.528Z
   lease_until: 2026-07-28T14:53:16.520Z
   released_at: 2026-07-28T12:53:40.711Z
+- task_id: experiment-with-scriptc-native-compilation
+  status: active
+  owner: codex
+  owner_type: agent
+  agent_id: codex
+  worktree: /home/yago/projects/active/docket
+  branch: experiment/scriptc
+  claim_id: dd160fb0-1ad5-4b3e-833c-155043f2399d
+  base_commit: fd91d7da75f16cfb45cfe486ceaf55c609f7c1b7
+  claimed_at: 2026-07-28T13:00:31.687Z
+  lease_until: 2026-07-28T17:00:31.679Z
+  released_at: null
