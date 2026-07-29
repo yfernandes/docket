@@ -1,14 +1,14 @@
 ---
 id: replace-bun-shell-helper-with-node-child-process
 title: Replace Bun shell helper with Node child process
-status: in-progress
+status: done
 priority: P2
 owner: codex
 owner_type: agent
 agent_id: codex
 tags: [libs]
 created_at: 2026-07-29
-closed_at: null
+closed_at: 2026-07-29
 ---
 
 ## Context
@@ -69,6 +69,9 @@ failures, environment overrides, and source/bundle compatibility.
 
 ### Commits
 
+- `e6d96d3951a6` replace-bun-shell-helper-with-node-child-process: use execFileSync
+<!-- docket:commit hash=e6d96d3951a6637693baf8be34c6d67b79f5a38a -->
+
 ### Implementation Notes
 
 ### History
@@ -81,5 +84,8 @@ failures, environment overrides, and source/bundle compatibility.
 
 - 2026-07-29T02:10:18.747Z — codex claimed task
 <!-- docket:event id=claim-2026-07-29T02:10:18.747Z -->
+
+- 2026-07-29 — task closed by codex
+<!-- docket:event id=close-2026-07-29 -->
 
 <!-- docket:task-log:end -->
