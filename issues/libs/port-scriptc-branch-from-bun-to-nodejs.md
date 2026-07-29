@@ -1,7 +1,7 @@
 ---
 id: port-scriptc-branch-from-bun-to-nodejs
 title: Port scriptc branch from Bun to Node.js
-status: needs-triage
+status: ready-for-agent
 priority: P2
 owner: human
 owner_type: human
@@ -13,65 +13,56 @@ closed_at: null
 
 ## Context
 
+The `experiment/scriptc` branch proved that scriptc can compile focused Docket
+modules, then removed Bun's shell tagged-template helper. The remaining CLI,
+installer, test, build, and documentation paths still rely on Bun globals and
+tooling, which prevents the project from presenting an ordinary Node.js
+TypeScript surface to scriptc.
+
 ## Objective
+
+Replace Bun-specific APIs and tooling with Node.js equivalents across the
+experimental branch while preserving CLI behavior, single-artifact
+distribution, installer behavior, and scriptc compatibility evidence.
 
 ## Constraints
 
+- Keep runtime code dependency-free.
+- Preserve source and generated-artifact compatibility coverage.
+- Keep the existing Bash installers available.
+- Do not silently weaken subprocess argument handling or task-state safety.
+- Treat scriptc as experimental and document any remaining compiler blockers.
+
 ## Acceptance Criteria
+
+- [ ] No Bun globals, Bun imports, Bun shebangs, or Bun package scripts remain
+      in active source, installer, or test code.
+- [ ] The CLI runs from TypeScript under Node.js and from its generated
+      single-file artifact with matching behavior.
+- [ ] Installer subprocess, prompt, download, and file-write behavior uses
+      Node.js APIs and retains focused integration coverage.
+- [ ] The test, typecheck, lint, and build workflows run through npm/Node.js.
+- [ ] scriptc coverage and native compilation are rerun against the complete
+      Node-compatible CLI and the results are documented.
+- [ ] User-facing setup, contributor, architecture, and reference-loop docs no
+      longer require Bun.
 
 ## Implementation Checklist
 
-### Frontend Checklist
-
-- [ ] UI matches design reference (Figma or equivalent)
-- [ ] Component is isolated and reusable (no hidden coupling)
-- [ ] Storybook story created or updated
-  - [ ] Default state
-  - [ ] Edge states (loading, empty, error)
-- [ ] Props are minimal and well-defined
-- [ ] No business logic leaked into UI layer
-- [ ] Responsive behavior verified (mobile + desktop)
-- [ ] Accessibility basics covered (labels, roles, keyboard)
-
-### Backend Checklist
-
-- [ ] Clear input/output contract defined
-- [ ] Validation implemented at boundaries
-- [ ] No silent failures (explicit error handling)
-- [ ] Idempotency considered where applicable
-- [ ] No tight coupling to external services
-- [ ] Logging added for critical paths
-- [ ] Performance implications considered
-
-### Testing Checklist
-
-- [ ] Unit tests cover core logic
-- [ ] Edge cases explicitly tested
-- [ ] Happy path verified
-- [ ] Regression risk areas covered
-- [ ] Tests are deterministic (no flaky timing deps)
-
-### Integration Checklist
-
-- [ ] External dependency identified (API, service, SDK)
-- [ ] Failure modes mapped (timeouts, bad responses)
-- [ ] Retry / fallback strategy defined (if needed)
-- [ ] Data contracts validated (no implicit assumptions)
-- [ ] Version compatibility considered
-
-### Delivery Checklist
-
-- [ ] Branch created: `feat/<slug>` or `fix/<slug>`
-- [ ] Small, reviewable commits
-- [ ] No unrelated changes included
-- [ ] PR includes context and testing notes
-- [ ] CI passing
+- [ ] Add shared Node.js subprocess and stdin helpers.
+- [ ] Port CLI and installer entrypoints.
+- [ ] Port test execution and fixture worker processes.
+- [ ] Replace Bun build/package metadata and lockfile.
+- [ ] Regenerate the distributed artifact.
+- [ ] Update docs and project memory.
+- [ ] Run full repository and scriptc verification.
 
 ## References
 
-- Figma:
-- API Docs:
-- Related Issue:
+- Upstream: https://github.com/vercel-labs/scriptc
+- Documentation: https://scriptc.dev/
+- Related issue:
+  `issues/libs/done/2026-07-29-replace-bun-shell-helper-with-node-child-process.md`
 
 ## Notes
 
@@ -87,5 +78,8 @@ closed_at: null
 
 - 2026-07-29T02:24:55.310Z — task created by human
 <!-- docket:event id=create-2026-07-29T02:24:55.310Z -->
+
+- 2026-07-29T02:25:49.722Z — task triaged needs-triage -> ready-for-agent
+<!-- docket:event id=triage-2026-07-29T02:25:49.722Z -->
 
 <!-- docket:task-log:end -->
