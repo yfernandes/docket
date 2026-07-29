@@ -32,19 +32,19 @@ failures, environment overrides, and source/bundle compatibility.
 
 ## Acceptance Criteria
 
-- [ ] No `from "bun"` `$` imports or `$` tagged templates remain.
-- [ ] Git and AI CLI subprocess calls use argument arrays.
-- [ ] Existing source and bundled compatibility tests pass.
-- [ ] New adapter behavior has focused unit coverage.
-- [ ] scriptc static and dynamic coverage is rerun and documented.
+- [x] No `from "bun"` `$` imports or `$` tagged templates remain.
+- [x] Git and AI CLI subprocess calls use argument arrays.
+- [x] Existing source and bundled compatibility tests pass.
+- [x] New adapter behavior has focused unit coverage.
+- [x] scriptc static and dynamic coverage is rerun and documented.
 
 ## Implementation Checklist
 
-- [ ] Add a small child-process adapter.
-- [ ] Migrate repository Git operations.
-- [ ] Migrate commit evidence, backend detection, and AI CLI invocation.
-- [ ] Regenerate the bundled `task` artifact.
-- [ ] Run full repository and scriptc verification.
+- [x] Add a small child-process adapter.
+- [x] Migrate repository Git operations.
+- [x] Migrate commit evidence, backend detection, and AI CLI invocation.
+- [x] Regenerate the bundled `task` artifact.
+- [x] Run full repository and scriptc verification.
 
 ## References
 
@@ -52,6 +52,16 @@ failures, environment overrides, and source/bundle compatibility.
   `issues/libs/done/2026-07-28-experiment-with-scriptc-native-compilation.md`
 
 ## Notes
+
+- `runProcess()` uses `execFileSync` with argument arrays and no shell.
+- The focused scriptc probe compiles 9 of 9 statements statically and runs as
+  a 404,784-byte Linux x86-64 executable.
+- Whole-CLI coverage improved from 1,473 of 1,632 statements static with 26
+  dynamic-required sites to 1,489 of 1,634 static (91%) with 2 dynamic sites.
+- `bun run build`, `bun run typecheck`, 107 tests, `bun run check`,
+  `./task config validate`, `./task doctor`, and `git diff --check` passed.
+- `./task lint` remains blocked only by the pre-existing unstructured
+  `issues/automation/done/docket-automation-decisions-2026-07-28.md`.
 
 ## Task Log
 

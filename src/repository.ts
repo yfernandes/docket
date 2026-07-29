@@ -9,10 +9,10 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { basename, isAbsolute, join, relative } from "node:path";
-import { $ } from "bun";
 import { parseFrontmatter, serializeFrontmatter } from "./frontmatter";
 import { isJsonMode, operationalError } from "./protocol";
 import { ROOT } from "./runtime";
+import { runProcess } from "./subprocess";
 import type { Assignment, IssueFrontmatter } from "./types";
 
 // ── assignments.yaml ──────────────────────────────────────────────────────────
@@ -404,26 +404,26 @@ export function today(): string {
 export async function gitAdd(paths: string[]): Promise<void> {
 	if (paths.length === 0) return;
 	const relPaths = paths.map(gitPath);
-	await $`git -C ${ROOT} add -f -- ${relPaths}`;
+	await runProcess("git", ["-C", ROOT, "add", "-f", "--", ...relPaths]);
 }
 
 export async function gitAddUpdate(paths: string[]): Promise<void> {
 	if (paths.length === 0) return;
 	const relPaths = paths.map(gitPath);
-	await $`git -C ${ROOT} add -u -- ${relPaths}`;
+	await runProcess("git", ["-C", ROOT, "add", "-u", "--", ...relPaths]);
 }
 
 export async function gitCommit(message: string): Promise<boolean> {
 	const staged = (
-		await $`git -C ${ROOT} diff --cached --name-only`.text()
+		await runProcess("git", ["-C", ROOT, "diff", "--cached", "--name-only"])
 	).trim();
 	if (!staged) {
 		console.warn("No staged task changes; skipping commit.");
 		return false;
 	}
-	const commit = $`git -C ${ROOT} commit -m ${message}`;
-	if (isJsonMode()) commit.quiet();
-	await commit;
+	await runProcess("git", ["-C", ROOT, "commit", "-m", message], {
+		forwardOutput: !isJsonMode(),
+	});
 	return true;
 }
 
@@ -440,7 +440,14 @@ export async function commitWithRollback(
 		restoreFiles(snapshots);
 		try {
 			const relPaths = touchedPaths.map(gitPath);
-			await $`git -C ${ROOT} restore --staged -- ${relPaths}`;
+			await runProcess("git", [
+				"-C",
+				ROOT,
+				"restore",
+				"--staged",
+				"--",
+				...relPaths,
+			]);
 		} catch {
 			/* best-effort cleanup of failed staging */
 		}

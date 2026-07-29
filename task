@@ -14,7 +14,6 @@ import {
 } from "fs";
 import { basename as basename3, join as join4 } from "path";
 import { createInterface } from "readline";
-var {$: $2 } = globalThis.Bun;
 
 // src/config.ts
 import { existsSync, readFileSync } from "fs";
@@ -395,7 +394,24 @@ import {
   writeFileSync
 } from "fs";
 import { basename as basename2, isAbsolute, join as join3, relative } from "path";
-var {$ } = globalThis.Bun;
+
+// src/subprocess.ts
+import { execFileSync } from "child_process";
+async function runProcess(command, args = [], options = {}) {
+  const env = options.env ?? process.env;
+  const output = execFileSync(command, args, {
+    encoding: "utf8",
+    env,
+    maxBuffer: 16 * 1024 * 1024
+  });
+  if (options.forwardOutput) {
+    if (output)
+      process.stdout.write(output);
+  }
+  return output;
+}
+
+// src/repository.ts
 var ASSIGNMENTS_PATH = join3(ROOT, "assignments.yaml");
 var TAKE_LOCK_PATH = join3(ROOT, ".docket-take.lock");
 var TAKE_LOCK_METADATA_PATH = join3(TAKE_LOCK_PATH, "owner.json");
@@ -696,24 +712,23 @@ async function gitAdd(paths) {
   if (paths.length === 0)
     return;
   const relPaths = paths.map(gitPath);
-  await $`git -C ${ROOT} add -f -- ${relPaths}`;
+  await runProcess("git", ["-C", ROOT, "add", "-f", "--", ...relPaths]);
 }
 async function gitAddUpdate(paths) {
   if (paths.length === 0)
     return;
   const relPaths = paths.map(gitPath);
-  await $`git -C ${ROOT} add -u -- ${relPaths}`;
+  await runProcess("git", ["-C", ROOT, "add", "-u", "--", ...relPaths]);
 }
 async function gitCommit(message) {
-  const staged = (await $`git -C ${ROOT} diff --cached --name-only`.text()).trim();
+  const staged = (await runProcess("git", ["-C", ROOT, "diff", "--cached", "--name-only"])).trim();
   if (!staged) {
     console.warn("No staged task changes; skipping commit.");
     return false;
   }
-  const commit = $`git -C ${ROOT} commit -m ${message}`;
-  if (isJsonMode())
-    commit.quiet();
-  await commit;
+  await runProcess("git", ["-C", ROOT, "commit", "-m", message], {
+    forwardOutput: !isJsonMode()
+  });
   return true;
 }
 async function commitWithRollback(message, touchedPaths, mutate) {
@@ -725,7 +740,14 @@ async function commitWithRollback(message, touchedPaths, mutate) {
     restoreFiles(snapshots);
     try {
       const relPaths = touchedPaths.map(gitPath);
-      await $`git -C ${ROOT} restore --staged -- ${relPaths}`;
+      await runProcess("git", [
+        "-C",
+        ROOT,
+        "restore",
+        "--staged",
+        "--",
+        ...relPaths
+      ]);
     } catch {}
     console.error("Task state was restored after git staging/commit failed.");
     throw error;
@@ -1977,11 +1999,30 @@ async function commitEvidence(taskId, assignment, hashes, allowSelfHostedCommitE
   const issuePath = findIssueFile(taskId);
   const title = issuePath ? readIssue(issuePath).data.title : undefined;
   for (const value of hashes) {
-    const hash = (await $2`git -C ${assignment.worktree} rev-parse ${value}^{commit}`.text()).trim();
+    const hash = (await runProcess("git", [
+      "-C",
+      assignment.worktree,
+      "rev-parse",
+      `${value}^{commit}`
+    ])).trim();
     if (!hash)
       throw new Error(`Commit '${value}' is not a commit in ${assignment.worktree}.`);
-    const subject = (await $2`git -C ${assignment.worktree} show -s --format=%s ${hash}`.text()).trim();
-    const message = (await $2`git -C ${assignment.worktree} show -s --format=%B ${hash}`.text()).trim();
+    const subject = (await runProcess("git", [
+      "-C",
+      assignment.worktree,
+      "show",
+      "-s",
+      "--format=%s",
+      hash
+    ])).trim();
+    const message = (await runProcess("git", [
+      "-C",
+      assignment.worktree,
+      "show",
+      "-s",
+      "--format=%B",
+      hash
+    ])).trim();
     if (isDocketStateCommit(subject))
       throw new Error(`Commit '${hash}' is Docket state evidence, not an implementation commit.`);
     if (!isCommitAssociated(taskId, title, message))
@@ -1995,7 +2036,12 @@ async function worktreeDirty(assignment) {
     throw new Error("Clean worktree enforcement requires an active assignment with --worktree.");
   if (assignment.worktree === ROOT)
     throw new Error("Clean worktree enforcement must target the application worktree, not Docket's task worktree.");
-  return Boolean((await $2`git -C ${assignment.worktree} status --porcelain`.text()).trim());
+  return Boolean((await runProcess("git", [
+    "-C",
+    assignment.worktree,
+    "status",
+    "--porcelain"
+  ])).trim());
 }
 async function cmdClose(args) {
   const taskId = args[0];
@@ -2503,7 +2549,7 @@ var CLI_BACKENDS = {
 async function detectBackend() {
   for (const [name, cfg] of Object.entries(CLI_BACKENDS)) {
     try {
-      await $2`which ${cfg.bin}`.quiet();
+      await runProcess("which", [cfg.bin]);
       return name;
     } catch {}
   }
@@ -2563,8 +2609,7 @@ async function callAI(backend, systemPrompt, userMessage, apiKey) {
 
 Input: ${userMessage}`;
     const env = { ...process.env, ...cfg.env ?? {} };
-    const result = await $2`${cfg.bin} ${cfg.args} ${fullPrompt}`.env(env).text();
-    raw = result;
+    raw = await runProcess(cfg.bin, [...cfg.args, fullPrompt], { env });
   }
   try {
     return JSON.parse(extractJSON(raw));

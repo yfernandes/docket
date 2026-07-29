@@ -78,6 +78,7 @@ function fixture() {
 		"protocol.ts",
 		"repository.ts",
 		"runtime.ts",
+		"subprocess.ts",
 		"task-log.ts",
 		"types.ts",
 	])

@@ -6,7 +6,7 @@ replace Docket's supported Bun build.
 
 ## Environment
 
-- Date: 2026-07-28
+- Date: 2026-07-29
 - scriptc: 0.0.17 (globally installed)
 - Host: Linux x86-64
 - clang: 22.1.8
@@ -62,6 +62,37 @@ LeakSanitizer itself cannot run in the current ptrace-constrained environment;
 disabling leak detection lets the AddressSanitizer binary and scriptc's runtime
 reference-count audit complete successfully.
 
+## Child-process follow-up
+
+Docket's Bun `$` tagged-template calls now go through a small
+`node:child_process` adapter using `execFileSync`. Unlike Node's `exec`,
+`execFileSync` does not start a shell: command arguments remain distinct, so
+paths, commit messages, and AI prompts cannot become shell syntax.
+
+Docket invokes these operations serially already. The synchronous form also
+matches scriptc 0.0.17's static child-process lowering without introducing a
+promisified result type that the compiler currently mistakes for a stream.
+
+```console
+$ scriptc coverage experiments/scriptc/subprocess-smoke.ts
+statements analyzed   9
+compile statically    9  (100%)
+
+fully static — this program has no dynamic remainder.
+$ scriptc build experiments/scriptc/subprocess-smoke.ts \
+    -o /tmp/docket-subprocess-native
+$ /tmp/docket-subprocess-native
+scriptc-child-process
+```
+
+The resulting Linux x86-64 binary is 404,784 bytes and links only the normal
+loader, libc, and libm. Focused Bun tests verify literal argument passing,
+explicit environment overrides, and nonzero-exit rejection.
+
+`bun-shim.d.ts` declares only the remaining Bun globals for the coverage entry.
+This keeps scriptc analysis honest without reintroducing the ambient
+`@types/bun`/Node declaration collisions.
+
 ## Whole CLI coverage
 
 `cli-coverage.ts` imports the complete editable CLI through the isolated
@@ -69,18 +100,20 @@ scriptc type environment:
 
 ```console
 $ scriptc coverage experiments/scriptc/cli-coverage.ts
-statements analyzed   1632
-compile statically    1473  (90%)
+statements analyzed   1634
+compile statically    1489  (91%)
 (+2 functions not analyzed — signature blocked)
 
-runs with --dynamic   26 sites
+runs with --dynamic   2 sites
 ```
 
-With `--dynamic`, 1,469 statements remain static and 8 move to the embedded
-engine. A complete executable still does not build. The main blockers reported
-by 0.0.17 are:
+Before replacing `$`, the same probe reported 1,473 of 1,632 statements static
+and 26 dynamic-required sites. With `--dynamic`, the new probe keeps 1,485
+statements static and moves 9 into the embedded engine. A complete executable
+still does not build. The main blockers reported by 0.0.17 are:
 
-- Bun-specific shell, spawn, stdin, and package values;
+- the remaining Bun `spawn` and stdin calls;
+- the API `fetch` path;
 - `import.meta`-based root discovery;
 - missing lowerings such as `Date`, `fs.renameSync`, two-argument
   `String.split`, and `Array.toSorted`;
@@ -105,7 +138,7 @@ The experiment made four safe issues visible in normal source:
 
 ## Next useful step
 
-If scriptc matures enough to continue, start by extracting Docket's Bun process
-operations behind a small adapter implemented with supported `node:child_process`
-calls. Re-run `cli-coverage.ts` after each compiler upgrade before changing
-more source: at this age, upstream coverage is moving faster than a local port.
+The next Bun boundary is `gitIn()`, which still uses `Bun.spawn`. Moving that
+onto the child-process adapter should remove the remaining dynamic `GitResult`
+site. Re-run `cli-coverage.ts` after each compiler upgrade before changing more
+source: at this age, upstream coverage is moving faster than a local port.

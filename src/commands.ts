@@ -10,7 +10,6 @@ import {
 } from "node:fs";
 import { basename, join } from "node:path";
 import { createInterface } from "node:readline";
-import { $ } from "bun";
 import {
 	configPath,
 	effectiveConfig,
@@ -51,6 +50,7 @@ import {
 	writeIssue,
 } from "./repository";
 import { ROOT } from "./runtime";
+import { runProcess } from "./subprocess";
 import {
 	appendCommit,
 	appendHistoryEvent,
@@ -1423,17 +1423,36 @@ async function commitEvidence(
 	const title = issuePath ? readIssue(issuePath).data.title : undefined;
 	for (const value of hashes) {
 		const hash = (
-			await $`git -C ${assignment.worktree} rev-parse ${value}^{commit}`.text()
+			await runProcess("git", [
+				"-C",
+				assignment.worktree,
+				"rev-parse",
+				`${value}^{commit}`,
+			])
 		).trim();
 		if (!hash)
 			throw new Error(
 				`Commit '${value}' is not a commit in ${assignment.worktree}.`,
 			);
 		const subject = (
-			await $`git -C ${assignment.worktree} show -s --format=%s ${hash}`.text()
+			await runProcess("git", [
+				"-C",
+				assignment.worktree,
+				"show",
+				"-s",
+				"--format=%s",
+				hash,
+			])
 		).trim();
 		const message = (
-			await $`git -C ${assignment.worktree} show -s --format=%B ${hash}`.text()
+			await runProcess("git", [
+				"-C",
+				assignment.worktree,
+				"show",
+				"-s",
+				"--format=%B",
+				hash,
+			])
 		).trim();
 		if (isDocketStateCommit(subject))
 			throw new Error(
@@ -1460,7 +1479,14 @@ async function worktreeDirty(
 			"Clean worktree enforcement must target the application worktree, not Docket's task worktree.",
 		);
 	return Boolean(
-		(await $`git -C ${assignment.worktree} status --porcelain`.text()).trim(),
+		(
+			await runProcess("git", [
+				"-C",
+				assignment.worktree,
+				"status",
+				"--porcelain",
+			])
+		).trim(),
 	);
 }
 
@@ -2270,7 +2296,7 @@ export const CLI_BACKENDS: Record<
 export async function detectBackend(): Promise<string> {
 	for (const [name, cfg] of Object.entries(CLI_BACKENDS)) {
 		try {
-			await $`which ${cfg.bin}`.quiet();
+			await runProcess("which", [cfg.bin]);
 			return name;
 		} catch {
 			/* not in PATH */
@@ -2344,10 +2370,7 @@ export async function callAI(
 		// Combine system + user into a single prompt since CLI tools have no separate system slot
 		const fullPrompt = `${systemPrompt}\n\n---\n\nInput: ${userMessage}`;
 		const env = { ...process.env, ...(cfg.env ?? {}) };
-		const result = await $`${cfg.bin} ${cfg.args} ${fullPrompt}`
-			.env(env)
-			.text();
-		raw = result;
+		raw = await runProcess(cfg.bin, [...cfg.args, fullPrompt], { env });
 	}
 
 	try {
