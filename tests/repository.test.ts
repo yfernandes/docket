@@ -1,9 +1,9 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import {
 	gitPath,
 	parseAssignmentsYaml,
 	serializeAssignments,
-} from "../src/repository";
+} from "../src/repository.ts";
 
 describe("assignment storage", () => {
 	test("rejects paths outside the task root", () => {

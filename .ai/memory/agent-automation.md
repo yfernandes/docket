@@ -5,9 +5,9 @@
 - Docket is a local, Markdown-native task orchestrator, not an agent runner,
   scheduler, or daemon. Human-compatible commands remain first class and agent
   features stay opt-in.
-- `src/` is the editable source of truth. Preserve the Bun-native, single-file
-  distribution produced by
-  `bun build ./src/cli.ts --target=bun --outfile=./task`.
+- `src/` is the editable source of truth. `src/main.ts` is the Node.js
+  entrypoint, and `npm run build` uses esbuild to regenerate the dependency-free
+  single-file `task` distribution. Installed copies require Node.js 24 or newer.
 - The detailed automation contract lives in
   `docs/agent-automation-plan.md`; the executable roadmap is represented by
   Docket issues rather than a docs-only backlog.
@@ -50,6 +50,22 @@
   captured base commit and must fail safely when history is missing or
   rewritten.
 
+## Distribution and installers
+
+- npm is the development toolchain: `npm run build`, `npm run typecheck`,
+  `npm test`, and `npm run check`. Tests use Vitest and exercise both
+  `node src/main.ts` and the generated `./task` artifact.
+- `scripts/installer.ts` contains the shared Node.js setup/update logic;
+  `scripts/setup.ts` and `scripts/update.ts` are executable Node entrypoints.
+  The curl-friendly Bash scripts remain available.
+- Orphan worktrees remain the default. `--regular-branch` is opt-in and creates
+  a branch from the current `HEAD` with `git worktree add --no-checkout -b`;
+  the Docket worktree still receives only managed Docket files.
+- The scriptc 0.0.17 lane is experimental. Whole-CLI dynamic coverage reaches
+  1,499 of 1,637 statements statically (91%) with 6 dynamic statements, but a
+  full native build still fails on compiler lowering and exact-shape
+  restrictions. See `experiments/scriptc/README.md`.
+
 ## Safety and verification
 
 - Tracker mutations commit through Git. Restricted environments may require
@@ -58,10 +74,11 @@
 - `commitWithRollback(...)` in `src/repository.ts` protects multi-file
   mutations. Transaction tests should force staging failures and verify exact
   restoration; atomic-take tests should include real contention.
-- Compatibility tests exercise both `bun src/cli.ts` and the bundled `./task`
+- Compatibility tests exercise both `node src/main.ts` and the bundled `./task`
   in isolated repositories seeded with literal legacy files. Avoid exact stdout
   assertions where fixture Git commits may add output.
-- Full validation is `bun test`, `bun run build`, `bun run check`,
+- Full validation is `npm test`, `npm run build`, `npm run typecheck`,
+  `npm run check`,
   `./task config validate`, `./task lint`, `./task doctor`, and
   `git diff --check`.
 - The AA-01 through AA-15 automation roadmap, including AA-02B, was implemented,

@@ -1,10 +1,12 @@
+import { spawnSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import * as nodeFs from "node:fs";
 import {
 	existsSync,
 	mkdirSync,
 	readdirSync,
 	readFileSync,
 	realpathSync,
-	renameSync,
 	statSync,
 	writeFileSync,
 } from "node:fs";
@@ -15,16 +17,16 @@ import {
 	effectiveConfig,
 	policyApplies,
 	readFileConfig,
-} from "./config";
-import { fixtureForTask, roleForFixture, slotsForFixture } from "./fixtures";
-import { parseFrontmatter, serializeFrontmatter } from "./frontmatter";
+} from "./config.ts";
+import { fixtureForTask, roleForFixture, slotsForFixture } from "./fixtures.ts";
+import { parseFrontmatter, serializeFrontmatter } from "./frontmatter.ts";
 import {
 	domainError,
 	isJsonMode,
 	operationalError,
 	ProtocolError,
 	usageError,
-} from "./protocol";
+} from "./protocol.ts";
 import {
 	ASSIGNMENTS_PATH,
 	commitWithRollback,
@@ -48,9 +50,9 @@ import {
 	writeAssignments,
 	writeFlow,
 	writeIssue,
-} from "./repository";
-import { ROOT } from "./runtime";
-import { runProcess } from "./subprocess";
+} from "./repository.ts";
+import { ROOT } from "./runtime.ts";
+import { runProcess } from "./subprocess.ts";
 import {
 	appendCommit,
 	appendHistoryEvent,
@@ -58,8 +60,14 @@ import {
 	noteTextContainsTaskLogMarker,
 	parseStructuredTaskLogNotes,
 	parseTaskLog,
-} from "./task-log";
-import type { Assignment, IssueFrontmatter } from "./types";
+} from "./task-log.ts";
+import type { Assignment, IssueFrontmatter } from "./types.ts";
+
+const renamePath = (
+	nodeFs as unknown as {
+		renameSync(source: string, destination: string): void;
+	}
+).renameSync;
 
 // ── Utilities ─────────────────────────────────────────────────────────────────
 
@@ -646,7 +654,7 @@ async function claimTask(
 		run_id: options.runId,
 		worktree: options.worktree,
 		branch: options.branch,
-		claim_id: options.ownerType === "agent" ? crypto.randomUUID() : null,
+		claim_id: options.ownerType === "agent" ? randomUUID() : null,
 		base_commit: baseCommit,
 		claimed_at: new Date().toISOString(),
 		lease_until: leaseUntil,
@@ -930,7 +938,7 @@ export async function cmdNote(args: string[]) {
 	const issuePath = findIssueFile(parsed.taskId);
 	if (!issuePath) die(`Issue not found for '${parsed.taskId}'`);
 
-	const text = (parsed.stdin ? await Bun.stdin.text() : parsed.text)?.trim();
+	const text = (parsed.stdin ? readFileSync(0, "utf8") : parsed.text)?.trim();
 	if (!text)
 		usageError("Note text is required.", "MISSING_INPUT", {
 			task_id: parsed.taskId,
@@ -1041,7 +1049,7 @@ export async function cmdFinish(args: string[]) {
 	if (parsed.outcome.match(/[\r\n]/))
 		usageError("Finish outcome must not contain a line break.");
 	const noteText = (
-		parsed.stdin ? await Bun.stdin.text() : parsed.note
+		parsed.stdin ? readFileSync(0, "utf8") : parsed.note
 	)?.trim();
 	if (noteText && noteTextContainsTaskLogMarker(noteText))
 		usageError("Note text must not contain Docket Task Log markers");
@@ -1060,7 +1068,7 @@ export async function cmdFinish(args: string[]) {
 	const completedAt = new Date().toISOString();
 	const note = noteText
 		? {
-				id: `note-${crypto.randomUUID()}`,
+				id: `note-${randomUUID()}`,
 				timestamp: completedAt,
 				kind: "outcome",
 				author: assignment.owner,
@@ -1121,16 +1129,14 @@ interface GitResult {
 }
 
 async function gitIn(worktree: string, args: string[]): Promise<GitResult> {
-	const process = Bun.spawn(["git", "-C", worktree, ...args], {
-		stdout: "pipe",
-		stderr: "pipe",
+	const result = spawnSync("git", ["-C", worktree, ...args], {
+		encoding: "utf8",
 	});
-	const [exitCode, stdout, stderr] = await Promise.all([
-		process.exited,
-		new Response(process.stdout).text(),
-		new Response(process.stderr).text(),
-	]);
-	return { exitCode, stdout: stdout.trim(), stderr: stderr.trim() };
+	return {
+		exitCode: result.status ?? 1,
+		stdout: result.stdout.trim(),
+		stderr: result.stderr.trim(),
+	};
 }
 
 function isDocketStateCommit(subject: string): boolean {
@@ -1616,7 +1622,7 @@ export async function cmdClose(args: string[]) {
 					text: `- ${data.closed_at} — task closed by ${data.owner ?? "human"}`,
 				}),
 			);
-			renameSync(issuePath, newPath);
+			renamePath(issuePath, newPath);
 
 			// Closing a task releases every still-active primary or participant claim.
 			const releasedAt = new Date().toISOString();

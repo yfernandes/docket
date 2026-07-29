@@ -12,7 +12,7 @@ Most issue trackers are built around the browser. docket is built around the ter
 
 - **Plain files** — issues are Markdown, ownership is YAML, history is git
 - **Agent-native** — lease-based claiming prevents agents from stomping each other
-- **Zero infrastructure** — runs anywhere `bun` runs, no server required
+- **Zero infrastructure** — runs anywhere Node.js 24 runs, no server required
 - **AI-assisted ingestion** — dump rough notes into a scratchpad, let `./task ingest` turn them into structured issues
 - **Worktree-friendly** — keep docket on an orphan `tasks` branch while running `./task` from your repo root
 
@@ -118,9 +118,9 @@ Pass `--regular-branch` to `scripts/setup.sh` when the Docket branch should
 start from the current branch's `HEAD` and share its history. Its worktree still
 contains only Docket files; orphan mode remains the default.
 
-Experimental Bun entrypoints live beside the supported shell scripts as
-`scripts/setup.ts` and `scripts/update.ts`. They are available for parity
-testing but are not yet the documented installation default.
+Node.js entrypoints live beside the curl-friendly shell scripts as
+`scripts/setup.ts` and `scripts/update.ts`. They share the installer
+implementation and are covered by the same ancestry and update-boundary tests.
 
 ## Completion policies
 
@@ -172,7 +172,7 @@ Preconfigured skills are included for Claude Code, Codex, Gemini CLI, GitHub
 Copilot, Cursor, Aider, Continue, and Windsurf. See `skills/README.md` for the
 full matrix.
 
-For an existing shell, Bun, CI, or other external harness, see
+For an existing shell, Node.js program, CI job, or other external harness, see
 [Reference external agent loops](docs/reference-agent-loops.md). Those examples
 use the CLI and local fake-worker tests only; Docket does not launch models or
 encode an implement/review/fix workflow.
@@ -224,20 +224,20 @@ multi-agent participation, and crew fixtures lives in
 
 ## Contributing
 
-Issues and PRs welcome. Docket's maintainable source lives in `src/` and Bun
+Issues and PRs welcome. Docket's maintainable source lives in `src/`; esbuild
 bundles it into the single, dependency-free `task` file shipped to users.
 
 ```bash
 git clone https://github.com/yfernandes/docket
 cd docket
-bun run build
-bun test
+npm install
+npm run verify
 ./task help
 ```
 
 `task` is a generated artifact; edit `src/` and rebuild it instead of editing
 the bundle directly. No runtime packages are required—installed copies only
-need Bun in `PATH`.
+need Node.js 24 or newer in `PATH`.
 
 ---
 

@@ -1,8 +1,12 @@
-import { describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { DEFAULT_CONFIG, effectiveConfig, readFileConfig } from "../src/config";
+import { describe, expect, test } from "vitest";
+import {
+	DEFAULT_CONFIG,
+	effectiveConfig,
+	readFileConfig,
+} from "../src/config.ts";
 
 describe("docket configuration", () => {
 	test("validates versions and policies without runtime dependencies", () => {

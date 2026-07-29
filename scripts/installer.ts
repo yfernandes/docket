@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import {
 	appendFileSync,
 	chmodSync,
@@ -12,9 +13,11 @@ import {
 	readlinkSync,
 	rmSync,
 	symlinkSync,
+	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
 
 const DEFAULT_REPO = "yfernandes/docket";
@@ -32,11 +35,11 @@ const MANAGED_MERGED_DIRS = ["skills", "issues/templates", "scripts"] as const;
 type Environment = Record<string, string | undefined>;
 
 export class InstallerError extends Error {
-	constructor(
-		message: string,
-		readonly exitCode = 1,
-	) {
+	readonly exitCode: number;
+
+	constructor(message: string, exitCode = 1) {
 		super(message);
+		this.exitCode = exitCode;
 	}
 }
 
@@ -202,43 +205,55 @@ function command(
 		allowFailure?: boolean;
 	} = {},
 ): string {
-	const result = Bun.spawnSync(args, {
+	const [executable, ...commandArgs] = args;
+	if (!executable) throw new InstallerError("Command cannot be empty.");
+	const result = spawnSync(executable, commandArgs, {
 		cwd: options.cwd,
-		stdout: options.quiet ? "pipe" : "inherit",
-		stderr: options.quiet ? "pipe" : "inherit",
+		stdio: [
+			"ignore",
+			options.quiet ? "pipe" : "inherit",
+			options.quiet ? "pipe" : "inherit",
+		],
+		encoding: "utf8",
 	});
-	if (result.exitCode !== 0 && !options.allowFailure) {
-		const detail = options.quiet
-			? (result.stderr?.toString().trim() ?? "")
-			: "";
+	const exitCode = result.status ?? 1;
+	if (exitCode !== 0 && !options.allowFailure) {
+		const detail = options.quiet ? (result.stderr?.trim() ?? "") : "";
 		throw new InstallerError(
 			`Command failed (${args.join(" ")})${detail ? `: ${detail}` : ""}`,
-			result.exitCode || 1,
+			exitCode,
 		);
 	}
-	return result.stdout?.toString().trim() ?? "";
+	return result.stdout?.trim() ?? "";
 }
 
 function requireCommand(name: string): void {
-	const result = Bun.spawnSync(["sh", "-c", 'command -v "$1"', "sh", name], {
-		stdout: "ignore",
-		stderr: "ignore",
+	const result = spawnSync("sh", ["-c", 'command -v "$1"', "sh", name], {
+		stdio: "ignore",
 	});
-	if (result.exitCode !== 0) {
+	if (result.status !== 0) {
 		throw new InstallerError(`Missing required command: ${name}`);
 	}
 }
 
-function confirm(message: string, yes: boolean): void {
+async function confirm(message: string, yes: boolean): Promise<void> {
 	if (yes) return;
 	if (!process.stdin.isTTY) {
 		throw new InstallerError(
 			"Refusing to continue without a TTY. Re-run with --yes to confirm.",
 		);
 	}
-	const answer = prompt(`${message} [y/N] `);
-	if (!answer || !["y", "yes"].includes(answer.toLowerCase())) {
-		throw new InstallerError("Aborted.");
+	const prompt = createInterface({
+		input: process.stdin,
+		output: process.stdout,
+	});
+	try {
+		const answer = await prompt.question(`${message} [y/N] `);
+		if (!["y", "yes"].includes(answer.toLowerCase())) {
+			throw new InstallerError("Aborted.");
+		}
+	} finally {
+		prompt.close();
 	}
 }
 
@@ -260,7 +275,7 @@ async function extractArchive(url: string, destination: string): Promise<void> {
 				`Download failed: ${response.status} ${response.statusText}`,
 			);
 		}
-		await Bun.write(archive, response);
+		writeFileSync(archive, Buffer.from(await response.arrayBuffer()));
 	}
 	command(["tar", "-xzf", archive, "-C", destination, "--strip-components=1"]);
 	rmSync(archive);
@@ -340,7 +355,7 @@ export async function setup(
 			"Refusing to install: ./task already exists.\nChanging Docket directory or branch after setup requires an explicit worktree migration; setup will not move or recreate it.",
 		);
 	}
-	confirm(
+	await confirm(
 		`Install docket into ./${parsed.directory}, create ./task symlink, and append ${parsed.directory}/ to .gitignore?`,
 		parsed.yes,
 	);
@@ -482,7 +497,7 @@ It will not overwrite:
   ${docketDirectory}/flow.md
   ${docketDirectory}/assignments.yaml
   ${docketDirectory}/issues/<scope>/`);
-	confirm("Continue with docket update?", parsed.yes);
+	await confirm("Continue with docket update?", parsed.yes);
 
 	const temporary = mkdtempSync(join(tmpdir(), "docket-update-"));
 	try {
@@ -525,9 +540,9 @@ It will not overwrite:
 			cwd: docketDirectory,
 		});
 		const clean =
-			Bun.spawnSync(["git", "diff", "--cached", "--quiet"], {
+			spawnSync("git", ["diff", "--cached", "--quiet"], {
 				cwd: docketDirectory,
-			}).exitCode === 0;
+			}).status === 0;
 		if (clean) {
 			console.log("Docket is already up to date.");
 		} else {

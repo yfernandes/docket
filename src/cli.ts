@@ -1,6 +1,3 @@
-#!/usr/bin/env bun
-// vim: set filetype=typescript :
-
 import {
 	cmdClaim,
 	cmdClose,
@@ -22,8 +19,8 @@ import {
 	cmdSlots,
 	cmdTake,
 	cmdTriage,
-} from "./commands";
-import { domainError, runCommand, usageError } from "./protocol";
+} from "./commands.ts";
+import { domainError, runCommand, usageError } from "./protocol.ts";
 
 // ── Main dispatch ─────────────────────────────────────────────────────────────
 
@@ -177,10 +174,6 @@ export async function main(args = process.argv.slice(2)): Promise<void> {
 		}
 	});
 	if (exitCode !== 0) {
-		process.exitCode = exitCode;
+		process.exit(exitCode);
 	}
-}
-
-if (import.meta.path === Bun.main) {
-	await main();
 }

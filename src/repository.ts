@@ -1,19 +1,26 @@
+import { randomUUID } from "node:crypto";
+import * as nodeFs from "node:fs";
 import {
 	existsSync,
 	mkdirSync,
 	readdirSync,
 	readFileSync,
-	renameSync,
 	rmSync,
 	statSync,
 	writeFileSync,
 } from "node:fs";
 import { basename, isAbsolute, join, relative } from "node:path";
-import { parseFrontmatter, serializeFrontmatter } from "./frontmatter";
-import { isJsonMode, operationalError } from "./protocol";
-import { ROOT } from "./runtime";
-import { runProcess } from "./subprocess";
-import type { Assignment, IssueFrontmatter } from "./types";
+import { parseFrontmatter, serializeFrontmatter } from "./frontmatter.ts";
+import { isJsonMode, operationalError } from "./protocol.ts";
+import { ROOT } from "./runtime.ts";
+import { runProcess } from "./subprocess.ts";
+import type { Assignment, IssueFrontmatter } from "./types.ts";
+
+const renamePath = (
+	nodeFs as unknown as {
+		renameSync(source: string, destination: string): void;
+	}
+).renameSync;
 
 // ── assignments.yaml ──────────────────────────────────────────────────────────
 
@@ -82,7 +89,7 @@ function newTakeLockMetadata(agent: string): TakeLockMetadata {
 		pid: process.pid,
 		agent,
 		created_at: new Date().toISOString(),
-		token: crypto.randomUUID(),
+		token: randomUUID(),
 	};
 }
 
@@ -129,10 +136,10 @@ function acquireTakeLock(agent: string): TakeLockMetadata {
 
 	const stalePath = join(
 		ROOT,
-		`.docket-take.lock.stale-${process.pid}-${crypto.randomUUID()}`,
+		`.docket-take.lock.stale-${process.pid}-${randomUUID()}`,
 	);
 	try {
-		renameSync(TAKE_LOCK_PATH, stalePath);
+		renamePath(TAKE_LOCK_PATH, stalePath);
 	} catch (error) {
 		if ((error as NodeJS.ErrnoException).code === "ENOENT") {
 			return acquireTakeLock(agent);

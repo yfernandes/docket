@@ -1,6 +1,4 @@
-/// <reference path="./bun-shim.d.ts" />
-
-import { main } from "../../src/cli.js";
+import { main } from "../../src/cli.ts";
 
 async function boot(): Promise<void> {
 	await main();

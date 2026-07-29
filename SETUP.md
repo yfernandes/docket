@@ -9,7 +9,7 @@ stage and commit inside the task worktree, not on your application branch.
 
 ## Prerequisites
 
-- `bun` in PATH
+- Node.js 24 or newer in `PATH`
 - `degit` in PATH (`npm i -g degit`)
 - Agents you use installed (gemini, claude, copilot, codex — any subset)
 

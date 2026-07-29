@@ -1,35 +1,23 @@
-import { describe, expect, test } from "bun:test";
-import { runProcess } from "../src/subprocess";
+import { describe, expect, test } from "vitest";
+import { runProcess } from "../src/subprocess.ts";
 
 describe("subprocess adapter", () => {
 	test("passes arguments directly without shell interpolation", async () => {
 		const literal = "$(printf shell-expanded)";
-		const output = await runProcess(process.execPath, [
-			"-e",
-			"process.stdout.write(JSON.stringify(process.argv.slice(1)))",
-			"--",
-			"hello world",
-			literal,
-		]);
+		const output = await runProcess("printf", ["%s\n", "hello world", literal]);
 
-		expect(JSON.parse(output)).toEqual(["hello world", literal]);
+		expect(output).toBe(`hello world\n${literal}\n`);
 	});
 
 	test("applies explicit environment overrides", async () => {
-		const output = await runProcess(
-			process.execPath,
-			["-e", 'process.stdout.write(process.env.DOCKET_SUBPROCESS ?? "")'],
-			{
-				env: { ...process.env, DOCKET_SUBPROCESS: "available" },
-			},
-		);
+		const output = await runProcess("printenv", ["DOCKET_SUBPROCESS"], {
+			env: { ...process.env, DOCKET_SUBPROCESS: "available" },
+		});
 
-		expect(output).toBe("available");
+		expect(output).toBe("available\n");
 	});
 
 	test("rejects nonzero exits", async () => {
-		expect(
-			runProcess(process.execPath, ["-e", "process.exit(7)"]),
-		).rejects.toThrow();
+		expect(runProcess("false")).rejects.toThrow();
 	});
 });

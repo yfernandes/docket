@@ -29,8 +29,8 @@ task is ready to close.
 At the time this plan was written:
 
 - maintainable TypeScript source lives under `src/`;
-- `bun run build` bundles the source into the single executable `task` file;
-- installed copies receive only `task` and require Bun in `PATH`;
+- `npm run build` bundles the source into the single executable `task` file;
+- installed copies receive only `task` and require Node.js 24 in `PATH`;
 - issues are Markdown files with YAML-like frontmatter;
 - `assignments.yaml` is the operational claim ledger;
 - mutating commands commit Docket-owned files to the task worktree;
@@ -39,7 +39,7 @@ At the time this plan was written:
 - the current invariant permits at most one active assignment per task.
 
 The root `task` file is generated. Implementations must edit `src/`, run
-`bun run build`, and commit the regenerated artifact with their source changes.
+`npm run build`, and commit the regenerated artifact with their source changes.
 
 ## Product boundaries
 
@@ -104,11 +104,11 @@ omit a Task Log and are not generated through the current serializers.
 
 | Guarantee | Fixture assertion | Entrypoints |
 | --- | --- | --- |
-| Legacy issue and assignment parsing | `list`, `lint`, and `doctor` read legacy files without changing a byte | `bun src/cli.ts`, generated `task` |
-| Default human interface | Table output identifies the legacy task; claim and release retain their focused messages | `bun src/cli.ts`, generated `task` |
-| Existing human lifecycle | A human claims an open legacy task, releases it, and closes an existing human assignment | `bun src/cli.ts`, generated `task` |
-| Archive and path resolution | Closing a scoped task moves it to that scope's dated `done/` path | `bun src/cli.ts`, generated `task` |
-| Transaction safety | A forced Git staging failure restores the issue, assignments ledger, and generated flow byte-for-byte | `bun src/cli.ts` |
+| Legacy issue and assignment parsing | `list`, `lint`, and `doctor` read legacy files without changing a byte | `node src/main.ts`, generated `task` |
+| Default human interface | Table output identifies the legacy task; claim and release retain their focused messages | `node src/main.ts`, generated `task` |
+| Existing human lifecycle | A human claims an open legacy task, releases it, and closes an existing human assignment | `node src/main.ts`, generated `task` |
+| Archive and path resolution | Closing a scoped task moves it to that scope's dated `done/` path | `node src/main.ts`, generated `task` |
+| Transaction safety | A forced Git staging failure restores the issue, assignments ledger, and generated flow byte-for-byte | `node src/main.ts` |
 
 The matrix is deliberately limited to the current human-first protocol. JSON
 envelopes, Task Log storage, claim IDs, fixtures, and new commands are covered
@@ -312,7 +312,7 @@ behavior. JSON output alone never enables strict claim enforcement.
 ## Crew fixtures
 
 Fixtures are optional, data-only descriptions of roles and capacity. JSON is
-preferred initially because Bun parses it natively and no YAML dependency is
+preferred initially because Docket parses it without a YAML runtime dependency
 needed.
 
 Example `fixtures/adversarial-review.json`:
@@ -656,7 +656,7 @@ Deliverables:
 Acceptance criteria:
 
 - all commands listed in the compatibility contract are covered;
-- tests exercise both `bun src/cli.ts` and the generated `task` artifact;
+- tests exercise both `node src/main.ts` and the generated `task` artifact;
 - legacy files are not rewritten merely by read-only commands; and
 - failure rollback leaves the fixture byte-for-byte unchanged.
 
@@ -890,7 +890,7 @@ Deliverables:
 Acceptance criteria:
 
 - examples orchestrate Docket exclusively through the CLI;
-- examples do not require runtime libraries beyond Bun and ordinary shell
+- examples do not require runtime libraries beyond Node.js and ordinary shell
   tools;
 - no example makes Docket responsible for starting a model; and
 - human quick-start documentation remains the primary path.
@@ -966,9 +966,9 @@ For each phase, verify:
 Test both source and bundled entrypoints. Rebuild before final verification:
 
 ```bash
-bun run build
-bun test
-bun run check
+npm run build
+npm test
+npm run check
 git diff --check
 ```
 
@@ -981,7 +981,7 @@ The completed feature set should include:
 - an assignment schema reference;
 - a Task Log format reference;
 - a fixture schema reference;
-- examples for shell and Bun-based loops;
+- examples for shell and Node.js-based loops;
 - updated skills for supported coding agents; and
 - migration notes emphasizing that existing installations continue to work.
 
@@ -1008,7 +1008,7 @@ These are intentionally not requirements for the initial implementation:
 5. Treat JSON fields and error codes as public protocol once documented.
 6. Keep runtime dependencies at zero unless a separate decision explicitly
    approves one.
-7. Prefer Bun and standard-library APIs.
+7. Prefer Node.js standard-library APIs.
 8. Edit source under `src/`; never hand-edit the generated root `task` bundle.
 9. Add tests before changing storage invariants.
 10. Rebuild `task`, run verification, and keep docs aligned with validated

@@ -1,10 +1,10 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import {
 	appendCommit,
 	appendHistoryEvent,
 	appendNote,
 	parseTaskLog,
-} from "../src/task-log";
+} from "../src/task-log.ts";
 
 describe("Task Log", () => {
 	test("lazily appends history without rewriting authored Markdown", () => {
@@ -14,8 +14,8 @@ describe("Task Log", () => {
 			id: "claim-1",
 			text: "- 2026-07-14T10:00:00.000Z — yago claimed task",
 		});
-		expect(result).toStartWith(body.trimEnd());
-		expect(result).toEndWith("<!-- docket:task-log:end -->\n");
+		expect(result.startsWith(body.trimEnd())).toBe(true);
+		expect(result.endsWith("<!-- docket:task-log:end -->\n")).toBe(true);
 		expect(appendHistoryEvent(result, { id: "claim-1", text: "ignored" })).toBe(
 			result,
 		);

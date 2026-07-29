@@ -1,4 +1,3 @@
-import { describe, expect, test } from "bun:test";
 import {
 	chmodSync,
 	copyFileSync,
@@ -12,10 +11,14 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { HELP } from "../src/cli";
-import { appendNote } from "../src/task-log";
+import { fileURLToPath } from "node:url";
+import { describe, expect, test } from "vitest";
+import { HELP } from "../src/cli.ts";
+import { appendNote } from "../src/task-log.ts";
+import { sleep, spawnCommand, spawnSyncCommand } from "./process.ts";
 
-const root = join(import.meta.dir, "..");
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const node = process.execPath;
 
 const FLOW = `# Flow
 
@@ -181,11 +184,11 @@ function run(
 ): { exitCode: number; stdout: string; stderr: string } {
 	const command =
 		entrypoint === "source"
-			? ["bun", "src/cli.ts", ...args]
-			: ["bun", "task", ...args];
-	const result = Bun.spawnSync(command, {
+			? [node, "src/main.ts", ...args]
+			: ["./task", ...args];
+	const result = spawnSyncCommand(command, {
 		cwd: fixture,
-		...(stdin === undefined ? {} : { stdin: new Blob([stdin]) }),
+		...(stdin === undefined ? {} : { stdin }),
 	});
 	return {
 		exitCode: result.exitCode,
@@ -201,9 +204,9 @@ async function runAsync(
 ): Promise<{ exitCode: number; stdout: string; stderr: string }> {
 	const command =
 		entrypoint === "source"
-			? ["bun", "src/cli.ts", ...args]
-			: ["bun", "task", ...args];
-	const process = Bun.spawn(command, {
+			? [node, "src/main.ts", ...args]
+			: ["./task", ...args];
+	const process = spawnCommand(command, {
 		cwd: fixture,
 		stdout: "pipe",
 		stderr: "pipe",
@@ -211,15 +214,15 @@ async function runAsync(
 	const exitCode = await process.exited;
 	return {
 		exitCode,
-		stdout: await new Response(process.stdout).text(),
-		stderr: await new Response(process.stderr).text(),
+		stdout: await process.stdout,
+		stderr: await process.stderr,
 	};
 }
 
 async function waitForPath(path: string): Promise<void> {
 	for (let attempt = 0; attempt < 100; attempt++) {
 		if (existsSync(path)) return;
-		await Bun.sleep(10);
+		await sleep(10);
 	}
 	throw new Error(`Timed out waiting for ${path}`);
 }
@@ -232,6 +235,7 @@ function createLegacyFixture(): string {
 	mkdirSync(join(fixture, "fixtures"), { recursive: true });
 	for (const file of [
 		"cli.ts",
+		"main.ts",
 		"commands.ts",
 		"config.ts",
 		"frontmatter.ts",
@@ -265,20 +269,23 @@ function createLegacyFixture(): string {
 		LEGACY_ASSIGNED_TASK,
 	);
 
-	const init = Bun.spawnSync(["git", "init", "-q"], { cwd: fixture });
+	const init = spawnSyncCommand(["git", "init", "-q"], { cwd: fixture });
 	expect(init.exitCode).toBe(0);
-	const config = Bun.spawnSync(
+	const config = spawnSyncCommand(
 		["git", "config", "user.email", "compat@example.test"],
 		{ cwd: fixture },
 	);
 	expect(config.exitCode).toBe(0);
-	const name = Bun.spawnSync(["git", "config", "user.name", "Compatibility"], {
-		cwd: fixture,
-	});
+	const name = spawnSyncCommand(
+		["git", "config", "user.name", "Compatibility"],
+		{
+			cwd: fixture,
+		},
+	);
 	expect(name.exitCode).toBe(0);
-	const add = Bun.spawnSync(["git", "add", "."], { cwd: fixture });
+	const add = spawnSyncCommand(["git", "add", "."], { cwd: fixture });
 	expect(add.exitCode).toBe(0);
-	const commit = Bun.spawnSync(["git", "commit", "-qm", "legacy fixture"], {
+	const commit = spawnSyncCommand(["git", "commit", "-qm", "legacy fixture"], {
 		cwd: fixture,
 	});
 	expect(commit.exitCode).toBe(0);
@@ -326,14 +333,14 @@ function selectAdversarialReviewFixture(fixture: string): void {
 }
 
 function commitIn(directory: string, message: string): string {
-	expect(Bun.spawnSync(["git", "add", "."], { cwd: directory }).exitCode).toBe(
-		0,
-	);
 	expect(
-		Bun.spawnSync(["git", "commit", "-qm", message], { cwd: directory })
+		spawnSyncCommand(["git", "add", "."], { cwd: directory }).exitCode,
+	).toBe(0);
+	expect(
+		spawnSyncCommand(["git", "commit", "-qm", message], { cwd: directory })
 			.exitCode,
 	).toBe(0);
-	return Bun.spawnSync(["git", "rev-parse", "HEAD"], { cwd: directory })
+	return spawnSyncCommand(["git", "rev-parse", "HEAD"], { cwd: directory })
 		.stdout.toString()
 		.trim();
 }
@@ -344,12 +351,12 @@ function createApplicationFixture(taskId: string): {
 } {
 	const directory = mkdtempSync(join(tmpdir(), "docket-application-"));
 	expect(
-		Bun.spawnSync(["git", "init", "-q"], { cwd: directory }).exitCode,
+		spawnSyncCommand(["git", "init", "-q"], { cwd: directory }).exitCode,
 	).toBe(0);
-	Bun.spawnSync(["git", "config", "user.email", "app@example.test"], {
+	spawnSyncCommand(["git", "config", "user.email", "app@example.test"], {
 		cwd: directory,
 	});
-	Bun.spawnSync(["git", "config", "user.name", "Application"], {
+	spawnSyncCommand(["git", "config", "user.name", "Application"], {
 		cwd: directory,
 	});
 	writeFileSync(join(directory, "implementation.txt"), "implemented\n");
@@ -436,8 +443,14 @@ function createUpdateArchive(): string {
 	);
 	const archive = join(directory, "docket-fixtures.tar.gz");
 	expect(
-		Bun.spawnSync(["tar", "-czf", archive, "-C", directory, "docket-fixtures"])
-			.exitCode,
+		spawnSyncCommand([
+			"tar",
+			"-czf",
+			archive,
+			"-C",
+			directory,
+			"docket-fixtures",
+		]).exitCode,
 	).toBe(0);
 	return archive;
 }
@@ -1072,7 +1085,7 @@ describe("atomic task take", () => {
 				expect(issue).toContain("abandoned-agent claim expired");
 				expect(issue).toContain("recovery-worker claimed task");
 				expect(
-					Bun.spawnSync(["git", "log", "-1", "--format=%s"], {
+					spawnSyncCommand(["git", "log", "-1", "--format=%s"], {
 						cwd: fixture,
 					})
 						.stdout.toString()
@@ -2082,32 +2095,35 @@ describe("crew fixtures and slot visibility", () => {
 		const archive = createUpdateArchive();
 		try {
 			expect(
-				Bun.spawnSync(["git", "init", "-q"], { cwd: fixture }).exitCode,
+				spawnSyncCommand(["git", "init", "-q"], { cwd: fixture }).exitCode,
 			).toBe(0);
-			Bun.spawnSync(["git", "config", "user.email", "installer@example.test"], {
-				cwd: fixture,
-			});
-			Bun.spawnSync(["git", "config", "user.name", "Installer"], {
+			spawnSyncCommand(
+				["git", "config", "user.email", "installer@example.test"],
+				{
+					cwd: fixture,
+				},
+			);
+			spawnSyncCommand(["git", "config", "user.name", "Installer"], {
 				cwd: fixture,
 			});
 			writeFileSync(join(fixture, "README.md"), "host repository\n");
 			expect(
-				Bun.spawnSync(["git", "add", "."], { cwd: fixture }).exitCode,
+				spawnSyncCommand(["git", "add", "."], { cwd: fixture }).exitCode,
 			).toBe(0);
 			expect(
-				Bun.spawnSync(["git", "commit", "-qm", "host"], { cwd: fixture })
+				spawnSyncCommand(["git", "commit", "-qm", "host"], { cwd: fixture })
 					.exitCode,
 			).toBe(0);
 			const env = {
 				...process.env,
 				DOCKET_ARCHIVE_URL: `file://${archive}`,
 			};
-			const setup = Bun.spawnSync(
+			const setup = spawnSyncCommand(
 				["bash", join(root, "scripts", "setup.sh"), "--yes"],
 				{ cwd: fixture, env },
 			);
 			expect(setup.exitCode, setup.stderr.toString()).toBe(0);
-			const orphanCommit = Bun.spawnSync(
+			const orphanCommit = spawnSyncCommand(
 				["git", "rev-list", "--parents", "-n", "1", "HEAD"],
 				{ cwd: join(fixture, "tasks") },
 			);
@@ -2123,7 +2139,7 @@ describe("crew fixtures and slot visibility", () => {
 			);
 			expect(existsSync(bundled)).toBe(true);
 			writeFileSync(bundled, '{"id":"user-owned"}\n');
-			const update = Bun.spawnSync(
+			const update = spawnSyncCommand(
 				["bash", join(root, "scripts", "update.sh"), "--yes"],
 				{ cwd: fixture, env },
 			);
@@ -2140,28 +2156,31 @@ describe("crew fixtures and slot visibility", () => {
 		const archive = createUpdateArchive();
 		try {
 			expect(
-				Bun.spawnSync(["git", "init", "-q"], { cwd: fixture }).exitCode,
+				spawnSyncCommand(["git", "init", "-q"], { cwd: fixture }).exitCode,
 			).toBe(0);
-			Bun.spawnSync(["git", "config", "user.email", "installer@example.test"], {
-				cwd: fixture,
-			});
-			Bun.spawnSync(["git", "config", "user.name", "Installer"], {
+			spawnSyncCommand(
+				["git", "config", "user.email", "installer@example.test"],
+				{
+					cwd: fixture,
+				},
+			);
+			spawnSyncCommand(["git", "config", "user.name", "Installer"], {
 				cwd: fixture,
 			});
 			writeFileSync(join(fixture, "host-only.txt"), "host repository\n");
 			expect(
-				Bun.spawnSync(["git", "add", "."], { cwd: fixture }).exitCode,
+				spawnSyncCommand(["git", "add", "."], { cwd: fixture }).exitCode,
 			).toBe(0);
 			expect(
-				Bun.spawnSync(["git", "commit", "-qm", "host"], { cwd: fixture })
+				spawnSyncCommand(["git", "commit", "-qm", "host"], { cwd: fixture })
 					.exitCode,
 			).toBe(0);
-			const hostCommit = Bun.spawnSync(["git", "rev-parse", "HEAD"], {
+			const hostCommit = spawnSyncCommand(["git", "rev-parse", "HEAD"], {
 				cwd: fixture,
 			})
 				.stdout.toString()
 				.trim();
-			const setup = Bun.spawnSync(
+			const setup = spawnSyncCommand(
 				[
 					"bash",
 					join(root, "scripts", "setup.sh"),
@@ -2177,7 +2196,7 @@ describe("crew fixtures and slot visibility", () => {
 				},
 			);
 			expect(setup.exitCode, setup.stderr.toString()).toBe(0);
-			const parentCommit = Bun.spawnSync(["git", "rev-parse", "tasks^"], {
+			const parentCommit = spawnSyncCommand(["git", "rev-parse", "tasks^"], {
 				cwd: fixture,
 			});
 			expect(parentCommit.exitCode).toBe(0);
@@ -2190,37 +2209,40 @@ describe("crew fixtures and slot visibility", () => {
 		}
 	});
 
-	test("Bun setup and update preserve orphan ancestry and user fixtures", () => {
-		const fixture = mkdtempSync(join(tmpdir(), "docket-bun-installer-"));
+	test("Node setup and update preserve orphan ancestry and user fixtures", () => {
+		const fixture = mkdtempSync(join(tmpdir(), "docket-node-installer-"));
 		const archive = createUpdateArchive();
 		try {
 			expect(
-				Bun.spawnSync(["git", "init", "-q"], { cwd: fixture }).exitCode,
+				spawnSyncCommand(["git", "init", "-q"], { cwd: fixture }).exitCode,
 			).toBe(0);
-			Bun.spawnSync(["git", "config", "user.email", "installer@example.test"], {
-				cwd: fixture,
-			});
-			Bun.spawnSync(["git", "config", "user.name", "Installer"], {
+			spawnSyncCommand(
+				["git", "config", "user.email", "installer@example.test"],
+				{
+					cwd: fixture,
+				},
+			);
+			spawnSyncCommand(["git", "config", "user.name", "Installer"], {
 				cwd: fixture,
 			});
 			writeFileSync(join(fixture, "README.md"), "host repository\n");
 			expect(
-				Bun.spawnSync(["git", "add", "."], { cwd: fixture }).exitCode,
+				spawnSyncCommand(["git", "add", "."], { cwd: fixture }).exitCode,
 			).toBe(0);
 			expect(
-				Bun.spawnSync(["git", "commit", "-qm", "host"], { cwd: fixture })
+				spawnSyncCommand(["git", "commit", "-qm", "host"], { cwd: fixture })
 					.exitCode,
 			).toBe(0);
 			const env = {
 				...process.env,
 				DOCKET_ARCHIVE_URL: `file://${archive}`,
 			};
-			const setup = Bun.spawnSync(
-				["bun", join(root, "scripts", "setup.ts"), "--yes"],
+			const setup = spawnSyncCommand(
+				[node, join(root, "scripts", "setup.ts"), "--yes"],
 				{ cwd: fixture, env },
 			);
 			expect(setup.exitCode, setup.stderr.toString()).toBe(0);
-			const orphanCommit = Bun.spawnSync(
+			const orphanCommit = spawnSyncCommand(
 				["git", "rev-list", "--parents", "-n", "1", "HEAD"],
 				{ cwd: join(fixture, "tasks") },
 			);
@@ -2236,8 +2258,8 @@ describe("crew fixtures and slot visibility", () => {
 			);
 			expect(existsSync(bundled)).toBe(true);
 			writeFileSync(bundled, '{"id":"user-owned"}\n');
-			const update = Bun.spawnSync(
-				["bun", join(root, "scripts", "update.ts"), "--yes"],
+			const update = spawnSyncCommand(
+				[node, join(root, "scripts", "update.ts"), "--yes"],
 				{ cwd: fixture, env },
 			);
 			expect(update.exitCode, update.stderr.toString()).toBe(0);
@@ -2248,36 +2270,39 @@ describe("crew fixtures and slot visibility", () => {
 		}
 	});
 
-	test("Bun setup can base a regular branch on the current HEAD", () => {
+	test("Node setup can base a regular branch on the current HEAD", () => {
 		const fixture = mkdtempSync(
-			join(tmpdir(), "docket-bun-regular-installer-"),
+			join(tmpdir(), "docket-node-regular-installer-"),
 		);
 		const archive = createUpdateArchive();
 		try {
 			expect(
-				Bun.spawnSync(["git", "init", "-q"], { cwd: fixture }).exitCode,
+				spawnSyncCommand(["git", "init", "-q"], { cwd: fixture }).exitCode,
 			).toBe(0);
-			Bun.spawnSync(["git", "config", "user.email", "installer@example.test"], {
-				cwd: fixture,
-			});
-			Bun.spawnSync(["git", "config", "user.name", "Installer"], {
+			spawnSyncCommand(
+				["git", "config", "user.email", "installer@example.test"],
+				{
+					cwd: fixture,
+				},
+			);
+			spawnSyncCommand(["git", "config", "user.name", "Installer"], {
 				cwd: fixture,
 			});
 			writeFileSync(join(fixture, "host-only.txt"), "host repository\n");
 			expect(
-				Bun.spawnSync(["git", "add", "."], { cwd: fixture }).exitCode,
+				spawnSyncCommand(["git", "add", "."], { cwd: fixture }).exitCode,
 			).toBe(0);
 			expect(
-				Bun.spawnSync(["git", "commit", "-qm", "host"], { cwd: fixture })
+				spawnSyncCommand(["git", "commit", "-qm", "host"], { cwd: fixture })
 					.exitCode,
 			).toBe(0);
-			const hostCommit = Bun.spawnSync(["git", "rev-parse", "HEAD"], {
+			const hostCommit = spawnSyncCommand(["git", "rev-parse", "HEAD"], {
 				cwd: fixture,
 			})
 				.stdout.toString()
 				.trim();
-			const setup = Bun.spawnSync(
-				["bun", join(root, "scripts", "setup.ts"), "--yes", "--regular-branch"],
+			const setup = spawnSyncCommand(
+				[node, join(root, "scripts", "setup.ts"), "--yes", "--regular-branch"],
 				{
 					cwd: fixture,
 					env: {
@@ -2287,7 +2312,7 @@ describe("crew fixtures and slot visibility", () => {
 				},
 			);
 			expect(setup.exitCode, setup.stderr.toString()).toBe(0);
-			const parentCommit = Bun.spawnSync(["git", "rev-parse", "tasks^"], {
+			const parentCommit = spawnSyncCommand(["git", "rev-parse", "tasks^"], {
 				cwd: fixture,
 			});
 			expect(parentCommit.exitCode).toBe(0);
@@ -2447,7 +2472,7 @@ describe("versioned JSON command protocol", () => {
 					expect(output.protocol_version).toBe(1);
 					expect(output.ok).toBe(true);
 					expect(output.command).toBe(command);
-					expect(output.warnings).toBeArray();
+					expect(Array.isArray(output.warnings)).toBe(true);
 					if (command === "list") expect(output.data.issues).toEqual([]);
 					if (command === "ingest") expect(output.data.issues).toEqual([]);
 				}
@@ -2593,15 +2618,10 @@ describe("versioned JSON command protocol", () => {
 				writeFileSync(fakeBackend, "#!/bin/sh\nprintf 'not json\\n'\n", {
 					mode: 0o755,
 				});
-				const invalidResponse = Bun.spawnSync(
-					[
-						"bun",
-						entrypoint === "source" ? "src/cli.ts" : "task",
-						"ingest",
-						"--backend",
-						"codex",
-						"--json",
-					],
+				const invalidResponse = spawnSyncCommand(
+					entrypoint === "source"
+						? [node, "src/main.ts", "ingest", "--backend", "codex", "--json"]
+						: ["./task", "ingest", "--backend", "codex", "--json"],
 					{
 						cwd: fixture,
 						env: {
@@ -2652,8 +2672,8 @@ describe("versioned JSON command protocol", () => {
 				'#!/bin/sh\nprintf \'%s\\n\' \'{"type":"ambiguous","clarification":"Which scope?"}\'\n',
 				{ mode: 0o755 },
 			);
-			const result = Bun.spawnSync(
-				["bun", "src/cli.ts", "ingest", "--backend", "codex", "--json"],
+			const result = spawnSyncCommand(
+				[node, "src/main.ts", "ingest", "--backend", "codex", "--json"],
 				{
 					cwd: fixture,
 					env: {
@@ -2698,8 +2718,8 @@ fi
 `,
 				{ mode: 0o755 },
 			);
-			const result = Bun.spawnSync(
-				["bun", "src/cli.ts", "ingest", "--backend", "codex", "--json"],
+			const result = spawnSyncCommand(
+				[node, "src/main.ts", "ingest", "--backend", "codex", "--json"],
 				{
 					cwd: fixture,
 					env: {
@@ -2860,7 +2880,7 @@ describe("show complete task context", () => {
 				);
 				expect(output.data.primary_assignment).toBeNull();
 				expect(output.data.has_active_assignment).toBe(false);
-				expect(output.data.assignment_history).toBeArrayOfSize(2);
+				expect(output.data.assignment_history).toHaveLength(2);
 			});
 		});
 

@@ -26,7 +26,7 @@ The `./task` script is the only sanctioned way to mutate `assignments.yaml`,
 
 ```
 <repo-root>/
-├── task                    ← the CLI (run as ./task or bun run task)
+├── task                    ← the CLI (run as ./task)
 ├── flow.md                 ← canonical tracker (rendered view, not source of truth for assignments)
 ├── assignments.yaml        ← source of truth for who owns what
 └── issues/
@@ -106,7 +106,7 @@ with your portion and a human should review):
 
 ### External loops stay outside Docket
 
-For a shell, Bun, or CI harness, use `./task take --agent <id> --lease <min>
+For a shell, Node.js, or CI harness, use `./task take --agent <id> --lease <min>
 --json` to acquire work atomically. Persist the returned `claim_id`, renew it
 with `task renew` before it expires, and pass it to `finish` or guarded
 `release`. Docket records claims and outcomes; the harness starts any worker

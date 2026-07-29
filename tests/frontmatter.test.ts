@@ -1,5 +1,5 @@
-import { describe, expect, test } from "bun:test";
-import { parseFrontmatter, serializeFrontmatter } from "../src/frontmatter";
+import { describe, expect, test } from "vitest";
+import { parseFrontmatter, serializeFrontmatter } from "../src/frontmatter.ts";
 
 describe("frontmatter", () => {
 	test("parses scalar, null, inline, and block values", () => {

@@ -17,9 +17,10 @@ for all mutations — see `skills/README.md` for agent usage.
 ├── scripts/
 │   ├── setup.sh                ← curlable worktree installer
 │   ├── update.sh               ← curlable safe updater
-│   ├── setup.ts                ← experimental Bun installer
-│   ├── update.ts               ← experimental Bun updater
-│   └── installer.ts            ← shared Bun implementation
+│   ├── build.ts                ← Node single-file artifact build
+│   ├── setup.ts                ← Node installer entrypoint
+│   ├── update.ts               ← Node updater entrypoint
+│   └── installer.ts            ← shared Node implementation
 ├── skills/
 │   ├── README.md               ← agent skill index
 │   ├── core/
@@ -58,7 +59,7 @@ for all mutations — see `skills/README.md` for agent usage.
 
 The generated, single-file CLI. All commands auto-commit affected files. Run
 `./task help` for full usage or read `skills/README.md`. Contributors edit the
-modules in `src/` and regenerate this artifact with `bun run build`.
+modules in `src/` and regenerate this artifact with `npm run build`.
 
 ### `flow.md`
 

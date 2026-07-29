@@ -35,14 +35,21 @@ export type ErrorCode =
 	| "OPERATIONAL_ERROR";
 
 export class ProtocolError extends Error {
+	readonly code: ErrorCode;
+	readonly exitClass: Exclude<ExitClass, "success">;
+	readonly details?: Record<string, unknown>;
+
 	constructor(
-		public readonly code: ErrorCode,
+		code: ErrorCode,
 		message: string,
-		public readonly exitClass: Exclude<ExitClass, "success">,
-		public readonly details?: Record<string, unknown>,
+		exitClass: Exclude<ExitClass, "success">,
+		details?: Record<string, unknown>,
 	) {
 		super(message);
 		this.name = "ProtocolError";
+		this.code = code;
+		this.exitClass = exitClass;
+		this.details = details;
 	}
 }
 

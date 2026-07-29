@@ -1,9 +1,9 @@
-#!/usr/bin/env bun
+#!/usr/bin/env node
 
-import { InstallerError, update } from "./installer";
+import { InstallerError, update } from "./installer.ts";
 
 try {
-	await update(Bun.argv.slice(2));
+	await update(process.argv.slice(2));
 } catch (error) {
 	if (error instanceof InstallerError) {
 		console.error(error.message);

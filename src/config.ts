@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { ConfigValidationError } from "./protocol";
-import { ROOT } from "./runtime";
+import { ConfigValidationError } from "./protocol.ts";
+import { ROOT } from "./runtime.ts";
 
 export type CompletionPolicy = "off" | "agents" | "all";
 

@@ -1,4 +1,3 @@
-import { expect, test } from "bun:test";
 import {
 	copyFileSync,
 	mkdirSync,
@@ -8,9 +7,13 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { expect, test } from "vitest";
+import { spawnCommand, spawnSyncCommand } from "./process.ts";
 
-const root = join(import.meta.dir, "..");
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const node = process.execPath;
 
 const flow = `# Flow
 
@@ -49,7 +52,7 @@ closed_at: null
 `;
 
 function command(directory: string, args: string[]) {
-	const result = Bun.spawnSync(["bun", "task", ...args], { cwd: directory });
+	const result = spawnSyncCommand(["./task", ...args], { cwd: directory });
 	return {
 		exitCode: result.exitCode,
 		stdout: result.stdout.toString(),
@@ -71,6 +74,7 @@ function fixture() {
 	mkdirSync(join(directory, "fixtures"), { recursive: true });
 	for (const file of [
 		"cli.ts",
+		"main.ts",
 		"commands.ts",
 		"config.ts",
 		"fixtures.ts",
@@ -101,17 +105,19 @@ function fixture() {
 	writeFileSync(
 		join(directory, "fake-agent.ts"),
 		`
+import { spawnSync } from "node:child_process";
+
 		const [role, agent, run, outcome, mode, status] = process.argv.slice(2);
-const take = Bun.spawnSync(["bun", "task", "take", "--agent", agent, "--lease", "60", "--role", role, "--run", run, "--status", status || "ready-for-agent", "--json"]);
-if (take.exitCode !== 0) process.exit(take.exitCode);
-const payload = JSON.parse(take.stdout.toString());
+const take = spawnSync("./task", ["take", "--agent", agent, "--lease", "60", "--role", role, "--run", run, "--status", status || "ready-for-agent", "--json"], { encoding: "utf8" });
+if (take.status !== 0) process.exit(take.status ?? 1);
+const payload = JSON.parse(take.stdout);
 if (payload.data.task === null) process.exit(0);
 if (mode === "acquire") {
   process.stdout.write(JSON.stringify(payload));
   process.exit(0);
 }
-const finish = Bun.spawnSync(["bun", "task", "finish", payload.data.task.id, "--claim", payload.data.assignment.claim_id, "--outcome", outcome, "--note", "fake worker " + agent, "--json"]);
-process.exit(finish.exitCode);
+const finish = spawnSync("./task", ["finish", payload.data.task.id, "--claim", payload.data.assignment.claim_id, "--outcome", outcome, "--note", "fake worker " + agent, "--json"], { encoding: "utf8" });
+process.exit(finish.status ?? 1);
 `,
 	);
 	for (const args of [
@@ -121,7 +127,7 @@ process.exit(finish.exitCode);
 		["git", "add", "."],
 		["git", "commit", "-qm", "fixture"],
 	])
-		expect(Bun.spawnSync(args, { cwd: directory }).exitCode).toBe(0);
+		expect(spawnSyncCommand(args, { cwd: directory }).exitCode).toBe(0);
 	return directory;
 }
 
@@ -136,9 +142,9 @@ test("reference loops use only fake local worker processes and cover recovery", 
 			mode?: string,
 			status?: string,
 		) =>
-			Bun.spawn(
+			spawnCommand(
 				[
-					"bun",
+					node,
 					"fake-agent.ts",
 					role,
 					agent,
@@ -175,7 +181,7 @@ test("reference loops use only fake local worker processes and cover recovery", 
 			);
 			expect(await worker.exited).toBe(0);
 			acquiredReviewers.push(
-				JSON.parse(await new Response(worker.stdout).text()) as {
+				JSON.parse(await worker.stdout) as {
 					data: { task: { id: string }; assignment: { claim_id: string } };
 				},
 			);

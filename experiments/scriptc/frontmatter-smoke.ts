@@ -1,7 +1,7 @@
 import {
 	parseFrontmatter,
 	serializeFrontmatter,
-} from "../../src/frontmatter.js";
+} from "../../src/frontmatter.ts";
 
 const source = `---
 id: scriptc-smoke

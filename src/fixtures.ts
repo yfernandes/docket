@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { ROOT } from "./runtime";
-import type { IssueFrontmatter } from "./types";
+import { ROOT } from "./runtime.ts";
+import type { IssueFrontmatter } from "./types.ts";
 
 const NAME = /^[a-z][a-z0-9-]*$/;
 

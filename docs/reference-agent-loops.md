@@ -1,6 +1,6 @@
 # Reference external agent loops
 
-Docket records task state. An external shell script, Bun program, CI job, or
+Docket records task state. An external shell script, Node.js program, CI job, or
 human-operated terminal decides whether, when, and how to run an agent. Docket
 does not launch a model, store prompts, or implement stage ordering.
 
@@ -45,11 +45,16 @@ run_worker "$task_id"
 ./task finish "$task_id" --claim "$claim_id" --outcome completed --note "Bounded attempt completed." --json
 ```
 
-Bun can parse without a dependency:
+Node.js can parse without a dependency:
 
 ```ts
-const result = Bun.spawnSync(["./task", "take", "--agent", "fake-implementer", "--lease", "60", "--role", "implementer", "--run", "ralph-001", "--json"]);
-const take = JSON.parse(result.stdout.toString());
+import { spawnSync } from "node:child_process";
+
+const result = spawnSync("./task", [
+  "take", "--agent", "fake-implementer", "--lease", "60",
+  "--role", "implementer", "--run", "ralph-001", "--json",
+], { encoding: "utf8" });
+const take = JSON.parse(result.stdout);
 if (take.data.task === null) process.exit(0);
 ```
 
@@ -121,6 +126,6 @@ by replaying Task Log Markdown.
 
 ## Verification boundary
 
-The integration tests run these loops with local fake Bun worker processes.
+The integration tests run these loops with local fake Node.js worker processes.
 They call no LLM, model API, or external service. Docket verifies the CLI
 contract; each harness verifies its own worker and credentials.
