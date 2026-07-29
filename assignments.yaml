@@ -490,3 +490,15 @@
   claimed_at: 2026-07-28T13:00:31.687Z
   lease_until: 2026-07-28T17:00:31.679Z
   released_at: 2026-07-28T13:07:06.943Z
+- task_id: replace-bun-shell-helper-with-node-child-process
+  status: active
+  owner: codex
+  owner_type: agent
+  agent_id: codex
+  worktree: /home/yago/projects/active/docket
+  branch: experiment/scriptc
+  claim_id: 0ac6ac47-13fa-49d9-b9f6-778f6c0a666e
+  base_commit: b4bd772a289175549ac355cb4b8fb72c6a672174
+  claimed_at: 2026-07-29T02:10:18.747Z
+  lease_until: 2026-07-29T06:10:18.737Z
+  released_at: null
