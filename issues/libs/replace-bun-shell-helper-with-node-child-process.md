@@ -1,7 +1,7 @@
 ---
 id: replace-bun-shell-helper-with-node-child-process
 title: Replace Bun shell helper with Node child process
-status: needs-triage
+status: ready-for-agent
 priority: P2
 owner: human
 owner_type: human
@@ -13,65 +13,43 @@ closed_at: null
 
 ## Context
 
+Docket uses Bun's `$` tagged-template shell helper for Git commands, backend
+detection, and invoking AI CLIs. This keeps the whole CLI tied to `bun-types`
+and contributes dynamic-only sites in scriptc coverage.
+
 ## Objective
+
+Replace `$` with a dependency-free `node:child_process` adapter while
+preserving argument boundaries, stdout capture, quiet JSON behavior, exit
+failures, environment overrides, and source/bundle compatibility.
 
 ## Constraints
 
+- Do not invoke a shell or concatenate command strings.
+- Keep unrelated Bun APIs unchanged in this pass.
+- Preserve the existing Bun distribution and behavior.
+- Measure the scriptc coverage change after implementation.
+
 ## Acceptance Criteria
+
+- [ ] No `from "bun"` `$` imports or `$` tagged templates remain.
+- [ ] Git and AI CLI subprocess calls use argument arrays.
+- [ ] Existing source and bundled compatibility tests pass.
+- [ ] New adapter behavior has focused unit coverage.
+- [ ] scriptc static and dynamic coverage is rerun and documented.
 
 ## Implementation Checklist
 
-### Frontend Checklist
-
-- [ ] UI matches design reference (Figma or equivalent)
-- [ ] Component is isolated and reusable (no hidden coupling)
-- [ ] Storybook story created or updated
-  - [ ] Default state
-  - [ ] Edge states (loading, empty, error)
-- [ ] Props are minimal and well-defined
-- [ ] No business logic leaked into UI layer
-- [ ] Responsive behavior verified (mobile + desktop)
-- [ ] Accessibility basics covered (labels, roles, keyboard)
-
-### Backend Checklist
-
-- [ ] Clear input/output contract defined
-- [ ] Validation implemented at boundaries
-- [ ] No silent failures (explicit error handling)
-- [ ] Idempotency considered where applicable
-- [ ] No tight coupling to external services
-- [ ] Logging added for critical paths
-- [ ] Performance implications considered
-
-### Testing Checklist
-
-- [ ] Unit tests cover core logic
-- [ ] Edge cases explicitly tested
-- [ ] Happy path verified
-- [ ] Regression risk areas covered
-- [ ] Tests are deterministic (no flaky timing deps)
-
-### Integration Checklist
-
-- [ ] External dependency identified (API, service, SDK)
-- [ ] Failure modes mapped (timeouts, bad responses)
-- [ ] Retry / fallback strategy defined (if needed)
-- [ ] Data contracts validated (no implicit assumptions)
-- [ ] Version compatibility considered
-
-### Delivery Checklist
-
-- [ ] Branch created: `feat/<slug>` or `fix/<slug>`
-- [ ] Small, reviewable commits
-- [ ] No unrelated changes included
-- [ ] PR includes context and testing notes
-- [ ] CI passing
+- [ ] Add a small child-process adapter.
+- [ ] Migrate repository Git operations.
+- [ ] Migrate commit evidence, backend detection, and AI CLI invocation.
+- [ ] Regenerate the bundled `task` artifact.
+- [ ] Run full repository and scriptc verification.
 
 ## References
 
-- Figma:
-- API Docs:
-- Related Issue:
+- Follow-up:
+  `issues/libs/done/2026-07-28-experiment-with-scriptc-native-compilation.md`
 
 ## Notes
 
@@ -87,5 +65,8 @@ closed_at: null
 
 - 2026-07-29T02:09:59.899Z — task created by human
 <!-- docket:event id=create-2026-07-29T02:09:59.899Z -->
+
+- 2026-07-29T02:10:18.691Z — task triaged needs-triage -> ready-for-agent
+<!-- docket:event id=triage-2026-07-29T02:10:18.691Z -->
 
 <!-- docket:task-log:end -->
