@@ -1,11 +1,11 @@
 ---
 id: port-scriptc-branch-from-bun-to-nodejs
 title: Port scriptc branch from Bun to Node.js
-status: ready-for-agent
+status: in-progress
 priority: P2
-owner: human
-owner_type: human
-agent_id: null
+owner: codex
+owner_type: agent
+agent_id: codex
 tags: [libs]
 created_at: 2026-07-29
 closed_at: null
@@ -81,5 +81,8 @@ distribution, installer behavior, and scriptc compatibility evidence.
 
 - 2026-07-29T02:25:49.722Z — task triaged needs-triage -> ready-for-agent
 <!-- docket:event id=triage-2026-07-29T02:25:49.722Z -->
+
+- 2026-07-29T02:25:49.769Z — codex claimed task
+<!-- docket:event id=claim-2026-07-29T02:25:49.769Z -->
 
 <!-- docket:task-log:end -->
