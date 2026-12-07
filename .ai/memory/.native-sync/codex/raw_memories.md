@@ -313,3 +313,69 @@ Reusable knowledge:
 References:
 - `git commit -m "feat(automation): enforce task completion evidence"`
 - `b6a927b`
+
+## Thread `019fa8b1-60e3-7b03-b431-388caebad49c`
+updated_at: 2026-07-28T12:53:43+00:00
+cwd: /home/yago/projects/active/docket
+rollout_path: /home/yago/.codex/sessions/2026/07/28/rollout-2026-07-28T09-27-04-019fa8b1-60e3-7b03-b431-388caebad49c.jsonl
+rollout_summary_file: 2026-07-28T12-27-04-obMM-bun_installer_prototypes_and_regular_branch_mode.md
+
+description: Implemented regular-branch setup mode, then added side-by-side Bun setup/update prototypes with scoped LSP/typecheck support; all changes committed and Docket tasks closed.
+task: add side-by-side Bun installer prototypes and LSP configuration
+ task_group: /home/yago/projects/active/docket installer tooling
+ task_outcome: success
+cwd: /home/yago/projects/active/docket
+keywords: setup.sh, update.sh, --regular-branch, Bun, installer.ts, @types/bun, tsconfig, LSP, typecheck, worktree, fixture preservation
+
+### Task 1: Regular-branch installer mode
+
+task: add opt-in regular branch support to scripts/setup.sh
+task_group: installer workflow
+task_outcome: success
+
+Preference signals:
+- User requested a flag to use a regular branch instead of an orphan branch -> preserve orphan mode as default and make regular mode explicitly opt-in.
+- User said “Commit your changes, no hunk needed.” -> skip Hunk when explicitly waived and keep commits narrowly scoped.
+
+Reusable knowledge:
+- `scripts/setup.sh --regular-branch` creates the worktree with `git worktree add --no-checkout -b`, inheriting current `HEAD` without checking out host files into the Docket worktree.
+- Default remains `git worktree add --orphan -b`.
+- Commit: `9ffedc8 feat(setup): support regular worktree branches`.
+
+Failures and how to do differently:
+- Orphan ancestry must be inspected from inside the created worktree; checking `tasks` from the host worktree produced Git exit code 128.
+
+References:
+- `scripts/setup.sh`, `SETUP.md`, `README.md`, `STRUCTURE.md`, `tests/cli.test.ts`
+- `--regular-branch`
+
+### Task 2: Side-by-side Bun installers and LSP support
+
+task: add experimental Bun setup/update entrypoints and editor type configuration
+task_group: installer tooling and TypeScript editor support
+task_outcome: success
+
+Preference signals:
+- User said “create it side by side for now” -> leave Bash scripts and documented commands as the supported default; add Bun alternatives for review rather than switching bootstrap behavior.
+- User said “Commit everything, no hunk” -> commit all prototype and LSP support files without Hunk.
+
+Reusable knowledge:
+- Shared implementation is in `scripts/installer.ts`; executable entrypoints are `scripts/setup.ts` and `scripts/update.ts`.
+- Bun prototype supports orphan/regular setup, config/environment/flag precedence, managed-file updates, user fixture preservation, archive fetching, Git subprocesses, and help/error handling.
+- `@types/bun` plus `scripts/tsconfig.json` with `types: ["bun"]` resolves Bun globals and `node:` imports for the scripts. Keep this config scoped to `scripts/`; a root strict config revealed unrelated legacy CLI errors.
+- `package.json` includes `typecheck: tsc -p scripts/tsconfig.json`, and `verify` runs build, typecheck, tests, and Biome.
+- Final implementation commit: `d96a5ee feat(add-side-by-side-bun-installers): add Bun prototypes`; closure: `972e45d`.
+
+Failures and how to do differently:
+- Bun `Bun.spawnSync` results may omit stdout/stderr when inherited; use optional chaining when reading them.
+- `bun run verify` passed: 103 tests, build, scoped typecheck, and Biome. Biome still reports only pre-existing configuration informational notices.
+
+References:
+- `scripts/installer.ts`
+- `scripts/setup.ts`
+- `scripts/update.ts`
+- `scripts/tsconfig.json`
+- `tests/installer.test.ts`
+- `tests/cli.test.ts`
+- `package.json`, `bun.lock`, `.gitignore`
+- Verification command: `bun run verify`
